@@ -1,5 +1,5 @@
 // App del registro: guarda la propia app para que se abra (y avise) aunque no haya cobertura.
-var CACHE = 'registro-v2';
+var CACHE = 'registro-v3';
 var FICHEROS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHEROS); }).then(function () { return self.skipWaiting(); }));

@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3864">
 <title>Registro de entrenamiento</title>
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -28,10 +27,18 @@
 <iframe id="app" title="Registro" allow="clipboard-write"></iframe>
 <div class="msg" id="cargando"><div class="giro"></div><p>Cargando tu semana…</p></div>
 <div class="msg" id="sinred"><img src="icon-192.png" alt=""><h1>Sin conexión</h1><p>El registro necesita cobertura para abrirse. Lo que ya hayas anotado está guardado en el móvil y se enviará al volver la conexión.</p><button onclick="abrir()">Reintentar</button></div>
-<div class="msg" id="sinenlace"><img src="icon-192.png" alt=""><h1>Registro de entrenamiento</h1><p>Abre por primera vez el enlace que te ha enviado tu entrenador. Después ya podrás usar esta app directamente.</p></div>
+<div class="msg" id="sinenlace"><img src="icon-192.png" alt=""><h1>Registro de entrenamiento</h1><p>Abre por primera vez el enlace que te ha enviado tu entrenador. Después ya podrás usar esta app directamente.</p><p style="font-size:13px">En iPhone, añade la app a la pantalla de inicio desde ese enlace, con Safari.</p></div>
 <script>
   // Enlace del atleta: llega una vez como ?a=<enlace de la aplicación web con su código> y se guarda en el móvil.
   var CLAVE = 'registro.enlace';
+  // iPhone / iPad: la app de la pantalla de inicio no comparte almacenamiento con Safari y se abre en la dirección
+  // guardada al añadirla. Así que allí no hay manifiesto (Safari usa la dirección actual) y el enlace se queda en ella.
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!IOS) {
+    var man = document.createElement('link');
+    man.rel = 'manifest'; man.href = 'manifest.webmanifest';
+    document.head.appendChild(man);
+  }
   function valido(u) { return /^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[\w-]+\/exec\?/.test(u || '') && /[?&]k=[\w-]+/.test(u); }
   function guardado() { try { return localStorage.getItem(CLAVE) || ''; } catch (e) { return ''; } }
   (function () {
@@ -39,7 +46,7 @@
     if (a && valido(a)) {
       if (!/[?&]app=1/.test(a)) a += '&app=1';
       try { localStorage.setItem(CLAVE, a); } catch (e) {}
-      history.replaceState(null, '', location.pathname);   // la app instalada se abre sin el enlace en la dirección
+      if (!IOS) history.replaceState(null, '', location.pathname);   // Android: la app instalada se abre sin el enlace en la dirección
     }
   })();
   var fr = document.getElementById('app');

@@ -1,8 +1,11 @@
-// App del entrenador: guarda la propia app para que se abra sin cobertura (los datos van siempre por la red).
-var CACHE = 'entrenador-v1';
+// App del entrenador (v50): se abre al momento con lo guardado en el móvil y se actualiza en segundo plano
+// (la versión nueva de la app se ve la siguiente vez que se abre). Los datos van siempre por la red.
+var CACHE = 'entrenador-v2';
 var FICHEROS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHEROS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.all(FICHEROS.map(function (f) { return c.add(f).catch(function () {}); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -12,11 +15,13 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(function (r) {
-    var copia = r.clone();
-    caches.open(CACHE).then(function (c) { c.put(e.request, copia); });
-    return r;
-  }).catch(function () {
-    return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match('index.html'); });
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(e.request, { ignoreSearch: true }).then(function (guardada) {
+      var red = fetch(e.request).then(function (r) {
+        if (r && r.ok) c.put(e.request, r.clone());
+        return r;
+      }).catch(function () { return guardada || c.match('index.html'); });
+      return guardada || red;
+    });
   }));
 });

@@ -66,6 +66,16 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 .prop label{display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:15px}
 .prop input{width:22px;height:22px;margin:0;flex:0 0 22px}
 .prop ul{margin:4px 0 0 32px;padding:0;font-size:13px;color:var(--sub)}
+.aj{border-top:1px solid var(--line);padding:10px 0}
+.aj h4{margin:0 0 4px;font-size:15px}
+.ajf{display:grid;grid-template-columns:86px 44px minmax(0,1fr) 44px;gap:6px;align-items:center;margin:6px 0}
+.ajf>span:first-child{font-size:14px;color:var(--sub)}
+.ajf button{height:44px;border-radius:9px;border:1px solid #d1d5db;background:#f9fafb;font-size:20px;color:#111827}
+.ajf button:disabled{opacity:.35}
+.ajf .v{text-align:center;font-weight:700;font-size:14px;line-height:1.25}
+.ajf .v.off{color:var(--sub);font-weight:400}
+.aj ul{margin:4px 0 0 0;padding:0 0 0 18px;font-size:13px;color:var(--sub)}
+.sub-aj{margin:14px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub)}
 .barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
 .barra .btn{flex:1;max-width:220px}
 .velo{position:fixed;inset:0;z-index:40;background:rgba(17,24,39,.35);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff}
@@ -95,19 +105,27 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:92%;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
 .aviso{background:#fff7e6;color:#8a5a00;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.card.at{min-height:84px}
+.act{font-size:12px;opacity:.75}
+.cambio{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--prim);color:#fff;font-size:15px;box-shadow:0 -2px 10px rgba(0,0,0,.25);align-items:center;gap:10px}
+.cambio.on{display:flex}
+.cambio button{margin-left:auto;border:0;background:#fff;color:var(--prim);border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700}
 </style>
 </head>
 <body>
 <header id="cab"></header>
 <main id="main"></main>
 <div class="barra" id="barra" style="display:none"></div>
+<div class="cambio" id="cambio"><span id="cambioTxt"></span><button id="cambioBt">Ver</button></div>
 <div class="fondo" id="fondo"><div class="hoja" id="hoja"></div></div>
 <div class="dlg" id="dlg"><div class="bar"><span id="dlgTit"></span><button class="ib" id="dlgX" aria-label="Cerrar">✕</button></div><iframe id="dlgFr" title="Diálogo"></iframe></div>
 <div class="velo" id="velo"><div class="giro"></div><div id="veloTxt">Trabajando…</div></div>
 <div class="toast" id="toast"></div>
 <script>
-// App del entrenador: habla con la aplicación web (script v48 o posterior) de cada archivo de atleta con su código.
-const VERSION_MIN = 48;
+// App del entrenador: habla con la aplicación web (script v49 o posterior) de cada archivo de atleta con su código.
+// v50: abre al momento con lo guardado en el móvil (resumen de cada atleta y sus últimas semanas) y lo actualiza en
+// segundo plano; para cambiar algo espera a tener la semana al día.
+const VERSION_MIN = 49;
 const $ = id => document.getElementById(id);
 const COL_DIA = {'High Day':'#D93025','Mod Day':'#F9AB00','Low Day':'#1E8E3E'};
 const COL_SEM = {'Verde':'#1E8E3E','Ámbar':'#F9AB00','Rojo':'#D93025'};
@@ -116,7 +134,9 @@ const DIAS = ['L','M','X','J','V','S','D'];
 const BOTON = {YES:'Sí', NO:'No', CANCEL:'Cancelar', OK:'Aceptar'};
 const CAMPOS = [['ser','Series',1,1,null],['rep','Reps',1,1,null],['carga','Carga',2.5,0,null],['rpe','RPE',0.5,1,10],['rir','RIR',1,0,null],['vl','%VL',5,0,100]];
 let atletas = lsGet('atletas', []);
-const st = { at: null, sem: null, sel: null, resumen: {} };
+const st = { at: null, sem: null, sel: null, resumen: lsGet('resumen', {}), frescos: {}, fresco: true, cargaP: null, pendiente: null };
+let tocado = false;
+['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, () => { tocado = true; }, { passive: true, capture: true }));
 
 // ---------- utilidades ----------
 function lsGet(k, d) { try { const v = localStorage.getItem('ent.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -200,7 +220,7 @@ async function alta(o) {
   if (at) { at.c = o.c; at.n = o.n || at.n; } else { at = { id: Date.now().toString(36), n: o.n || 'Atleta', u: o.u, c: o.c }; atletas.push(at); }
   lsSet('atletas', atletas);
   velo(true, 'Comprobando el enlace…');
-  try { const r = await api(at, 'hola'); at.n = r.atleta || at.n; lsSet('atletas', atletas); st.resumen[at.id] = r; toast(at.n + ' añadido.'); }
+  try { const r = await api(at, 'hola'); at.n = r.atleta || at.n; lsSet('atletas', atletas); st.resumen[at.id] = r; lsSet('resumen', st.resumen); st.frescos[at.id] = Date.now(); toast(at.n + ' añadido.'); }
   catch (e) { aviso('Atleta añadido, pero…', e.message); }
   velo(false); pintarLista();
 }
@@ -219,7 +239,7 @@ function pintarLista() {
   $('barra').style.display = 'none';
   $('cab').innerHTML = '';
   $('cab').appendChild(h('div', { class: 'top' }, h('h1', null, 'Mis atletas'),
-    h('button', { class: 'ib', onclick: () => { st.resumen = {}; pintarLista(); }, 'aria-label': 'Actualizar' }, '↻'),
+    h('button', { class: 'ib', onclick: () => { st.frescos = {}; pintarLista(); }, 'aria-label': 'Actualizar' }, '↻'),
     h('button', { class: 'ib', onclick: hojaAlta, 'aria-label': 'Añadir atleta' }, '+')));
   $('cab').appendChild(h('div', { class: 'sub' }, 'Hoy · ' + ['lunes','martes','miércoles','jueves','viernes','sábado','domingo'][diaSem(hoyNum())] + ' ' + fechaTxt(hoyNum())));
   const m = $('main'); m.innerHTML = '';
@@ -245,8 +265,16 @@ function pintarLista() {
       card.appendChild(h('div', { class: 'der' }, rd && rd.sem ? h('span', { class: 'sem', style: 'background:' + COL_SEM[rd.sem] + ';color:' + colorTxt(COL_SEM[rd.sem]) }, rd.sem + ' · ' + rd.total + '/25')
         : h('span', { class: 'sem no' }, r ? 'Sin readiness' : '…')));
     };
-    if (st.resumen[at.id]) pinta(st.resumen[at.id]);
-    else { pinta(null); api(at, 'resumen').then(r => { st.resumen[at.id] = r; if (r.atleta && r.atleta !== at.n) { at.n = r.atleta; lsSet('atletas', atletas); } pinta(r); }).catch(e => pinta(null, e.message)); }
+    const guardado = st.resumen[at.id] && st.resumen[at.id].hoy === hoyNum() ? st.resumen[at.id] : null;   // el de otro día no vale
+    pinta(guardado);
+    if (!st.frescos[at.id] || Date.now() - st.frescos[at.id] > 60000) {
+      st.frescos[at.id] = Date.now();
+      api(at, 'resumen').then(r => {
+        st.resumen[at.id] = r; lsSet('resumen', st.resumen);
+        if (r.atleta && r.atleta !== at.n) { at.n = r.atleta; lsSet('atletas', atletas); }
+        if (card.isConnected) pinta(r);
+      }).catch(e => { st.frescos[at.id] = 0; if (card.isConnected && !guardado) pinta(null, e.message); });
+    }
   });
   m.appendChild(h('div', { class: 'fila', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: hojaGestion }, 'Gestionar atletas')));
 }
@@ -265,18 +293,64 @@ function hojaGestion() {
 }
 
 // ---------- atleta: semana y día ----------
+// v50: semanas guardadas en el móvil (las 3 últimas de cada atleta)
+function guardarSem(at, sem) {
+  if (!at || !sem || !sem.semana) return;
+  const c = lsGet('sem.' + at.id, {});
+  c[sem.semana.inicio] = sem;
+  Object.keys(c).map(Number).sort((a, b) => b - a).slice(3).forEach(k => { delete c[k]; });
+  lsSet('sem.' + at.id, c);
+}
+function semGuardada(at, dia) {
+  const c = lsGet('sem.' + at.id, {});
+  for (const k in c) { const s = c[k]; if (s && s.semana && dia >= s.semana.inicio && dia < s.semana.inicio + s.semana.dias) return s; }
+  return null;
+}
+const limpio = x => JSON.stringify(x, (k, v) => k && (k[0] === '_' || k === 'hoy' || k === 'dia') ? undefined : v);
+function mostrarCambio(txt, fn) { $('cambioTxt').textContent = txt; $('cambio').classList.add('on'); $('cambioBt').onclick = () => { ocultarCambio(); fn(); }; }
+function ocultarCambio() { $('cambio').classList.remove('on'); }
 async function abrirAtleta(at, d, quieto) {
   st.at = at;
   if (!quieto) history.pushState({ v: 'atleta' }, '');
-  velo(true, 'Cargando la semana…');
-  try {
-    const r = await api(at, 'semana', d === null || d === undefined ? {} : { d });
-    st.sem = r.semana;
-    const dia = d === null || d === undefined ? r.semana.dia : d;
-    st.sel = st.sem.dias.some(x => x.dia === dia) ? dia : (st.sem.dias.find(x => x.cab.sesion || x.filas.length) || st.sem.dias[0] || {}).dia;
+  ocultarCambio(); st.pendiente = null;
+  const sinDia = d === null || d === undefined;
+  const elegir = sem => { const x = sinDia ? sem.dia : d; st.sel = sem.dias.some(y => y.dia === x) ? x : (sem.dias.find(y => y.cab.sesion || y.filas.length) || sem.dias[0] || {}).dia; };
+  const guardada = semGuardada(at, sinDia ? hoyNum() : d);
+  if (guardada) {
+    st.sem = guardada; st.sem.hoy = hoyNum(); if (sinDia) st.sem.dia = hoyNum();
+    elegir(st.sem); st.fresco = false; tocado = false; st._guardada = st.sem;
     pintarAtleta();
-  } catch (e) { aviso('No se ha podido abrir', e.message); if (!st.sem) pintarLista(); }
+  } else velo(true, 'Cargando la semana…');
+  const pedido = api(at, 'semana', sinDia ? {} : { d }).then(r => {
+    if (st.at !== at || st.cargaP !== pedido) return 'otra';
+    guardarSem(at, r.semana);
+    if (!guardada) { st.sem = r.semana; st._guardada = st.sem; elegir(st.sem); st.fresco = true; pintarAtleta(); return 'nueva'; }
+    if (limpio(r.semana) === limpio(st.sem)) { st.fresco = true; const a = $('act'); if (a) a.textContent = ''; return 'igual'; }
+    const poner = () => { const s = st.sel; st.sem = r.semana; st._guardada = st.sem; st.sel = st.sem.dias.some(y => y.dia === s) ? s : st.sel; st.fresco = true; st.pendiente = null; ocultarCambio(); pintarAtleta(); };
+    if (!tocado && !$('fondo').classList.contains('on')) { poner(); return 'cambiada'; }
+    st.pendiente = poner; mostrarCambio('Hay cambios en la semana de ' + at.n + '.', poner);
+    return 'pendiente';
+  }).catch(e => {
+    if (st.cargaP !== pedido) return 'otra';
+    if (!guardada) { aviso('No se ha podido abrir', e.message); if (!st.sem) pintarLista(); }
+    else { const a = $('act'); if (a) a.textContent = ' · sin actualizar'; }
+    return 'error';
+  });
+  st.cargaP = pedido;
+  if (!guardada) { await pedido; velo(false); }
+}
+// Antes de cambiar algo: la semana tiene que estar al día (si se abrió la guardada en el móvil)
+async function listo() {
+  if (st.fresco) return true;
+  if (st.pendiente) { st.pendiente(); toast('La semana había cambiado: ya está al día. Vuelve a tocar.'); return false; }
+  velo(true, 'Actualizando la semana…');
+  const r = await st.cargaP;
   velo(false);
+  if (r === 'igual' || r === 'nueva') return true;
+  if (r === 'pendiente' && st.pendiente) st.pendiente();
+  if (r === 'cambiada' || r === 'pendiente') { toast('La semana había cambiado: ya está al día. Vuelve a tocar.'); return false; }
+  aviso('Sin actualizar', 'Estás viendo la semana guardada en el móvil. Para cambiar algo hace falta conexión con el archivo de ' + st.at.n + '.');
+  return false;
 }
 function diaSel() { return st.sem && st.sem.dias.find(x => x.dia === st.sel); }
 function pintarAtleta() {
@@ -287,7 +361,9 @@ function pintarAtleta() {
     h('h1', null, S.atleta),
     h('button', { class: 'ib', disabled: !s || s.prev === null, onclick: () => abrirAtleta(st.at, s.prev, true), 'aria-label': 'Semana anterior' }, '«'),
     h('button', { class: 'ib', disabled: !s || s.next === null, onclick: () => abrirAtleta(st.at, s.next, true), 'aria-label': 'Semana siguiente' }, '»')));
-  if (s) $('cab').appendChild(h('div', { class: 'sub' }, s.hoja + ' · ' + s.clave + ' · ' + fechaTxt(s.inicio) + ' – ' + fechaTxt(s.inicio + s.dias - 1)));
+  if (s) $('cab').appendChild(h('div', { class: 'sub' }, s.hoja + ' · ' + s.clave + ' · ' + fechaTxt(s.inicio) + ' – ' + fechaTxt(s.inicio + s.dias - 1),
+    h('span', { class: 'act', id: 'act' }, st.fresco ? '' : ' · actualizando…')));
+  if (st.sem !== st._guardada) { guardarSem(st.at, st.sem); st._guardada = st.sem; }
   const dias = h('div', { class: 'dias' });
   S.dias.forEach(d => dias.appendChild(h('button', { class: 'chip' + (d.dia === st.sel ? ' sel' : '') + (d.dia === S.hoy ? ' hoy' : ''), onclick: () => { st.sel = d.dia; pintarAtleta(); scrollTo(0, 0); } },
     DIAS[diaSem(d.dia)], h('b', null, String(new Date(d.dia * 864e5).getUTCDate())),
@@ -362,31 +438,75 @@ function tarjetaRdy(d) {
   return card;
 }
 async function propuestas(d) {
+  if (!(await listo())) return;
   velo(true, 'Calculando propuestas…');
   let r;
   try { r = await api(st.at, 'propuestas', { hoja: st.sem.semana.hoja, g: d.g }); } catch (e) { velo(false); aviso('No se ha podido', e.message); return; }
   velo(false);
-  const ps = r.propuestas || [];
+  const a = r.ajustes || { piezas: [], extras: [], max: 3 };
   const cont = h('div', null, h('h3', null, 'Ajustar la sesión'),
-    h('div', { class: 'txt' }, (d.rdy && d.rdy.sem ? 'Readiness ' + d.rdy.sem.toLowerCase() + ': van marcadas las propuestas para ese color. ' : '') + 'Marca las que quieras y aplícalas; después puedes retocar cada ejercicio o deshacerlo todo.'));
-  if (!ps.length) cont.appendChild(h('div', { class: 'muted' }, 'No hay nada que ajustar en este día (o ya está todo hecho).'));
+    h('div', { class: 'txt' }, (a.sem && a.sem !== 'Verde' ? 'Readiness ' + a.sem.toLowerCase() + ': llega marcado lo propuesto para ese color. ' : '') +
+      'Elige en cada pieza cuánto bajar el volumen y la intensidad; después puedes retocar cada ejercicio o deshacerlo todo.'));
+  if (!a.piezas.length && !a.extras.length) cont.appendChild(h('div', { class: 'muted' }, 'No hay nada que ajustar en este día (o ya está todo hecho).'));
+  const val = {};
+  const TXT = {
+    vol: n => '−' + n + (n === 1 ? ' serie' : ' series'),
+    int: n => 'RPE −' + n + ' · RIR +' + n + ' · −' + (5 * n) + '\u00a0%'
+  };
+  a.piezas.forEach(p => {
+    const v = val[p.pieza] = { vol: p.def.vol || 0, int: p.def.int || 0 };
+    const lista = h('ul');
+    const pintarLista = () => {
+      lista.innerHTML = '';
+      const l = [].concat(v.vol ? p.vol[v.vol - 1] : [], v.int && p.int ? p.int[v.int - 1] : []);
+      l.slice(0, 6).forEach(t => lista.appendChild(h('li', null, t)));
+      if (l.length > 6) lista.appendChild(h('li', null, '… y ' + (l.length - 6) + ' más'));
+    };
+    const caja = h('div', { class: 'aj' }, h('h4', null, p.pieza));
+    const fila = (tipo, nombre) => {
+      const lv = p[tipo];
+      if (!lv || !lv[0].length) return;
+      const lab = h('span', { class: 'v' });
+      const menos = h('button', { 'aria-label': nombre + ' menos' }, '−'), mas = h('button', { 'aria-label': nombre + ' más' }, '+');
+      const upd = () => {
+        const n = v[tipo];
+        lab.textContent = n ? TXT[tipo](n) : 'Sin cambio';
+        lab.classList.toggle('off', !n);
+        menos.disabled = !n;
+        mas.disabled = n >= (a.max || 3) || !(lv[n] && lv[n].length);
+        pintarLista();
+      };
+      menos.onclick = () => { if (v[tipo] > 0) { v[tipo]--; upd(); } };
+      mas.onclick = () => { if (!mas.disabled) { v[tipo]++; upd(); } };
+      caja.appendChild(h('div', { class: 'ajf' }, h('span', null, nombre), menos, lab, mas));
+      upd();
+    };
+    fila('vol', 'Volumen');
+    fila('int', 'Intensidad');
+    caja.appendChild(lista);
+    pintarLista();
+    cont.appendChild(caja);
+  });
   const marcas = {};
-  ps.forEach(p => {
+  if (a.extras.length) cont.appendChild(h('h4', { class: 'sub-aj' }, 'Además'));
+  a.extras.forEach(p => {
     const cb = h('input', { type: 'checkbox' }); cb.checked = !!p.marcada; marcas[p.id] = cb;
     cont.appendChild(h('div', { class: 'prop' }, h('label', null, cb, h('span', null, p.txt)), h('ul', null, p.cambios.slice(0, 8).map(t => h('li', null, t)), p.cambios.length > 8 ? h('li', null, '… y ' + (p.cambios.length - 8) + ' más') : null)));
   });
   cont.appendChild(h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => cerrar() }, 'Cancelar'),
-    ps.length ? h('button', { class: 'btn prim', onclick: async () => {
-      const ids = ps.filter(p => marcas[p.id].checked).map(p => p.id);
-      if (!ids.length) { toast('Marca al menos una.'); return; }
+    a.piezas.length || a.extras.length ? h('button', { class: 'btn prim', onclick: async () => {
+      const piezas = a.piezas.map(p => ({ pieza: p.pieza, vol: val[p.pieza].vol, int: val[p.pieza].int })).filter(p => p.vol || p.int);
+      const ids = a.extras.filter(p => marcas[p.id].checked).map(p => p.id);
+      if (!piezas.length && !ids.length) { toast('No has marcado ningún ajuste.'); return; }
       cerrar(); velo(true, 'Ajustando la sesión…');
-      try { const x = await api(st.at, 'ajustar', { hoja: st.sem.semana.hoja, g: d.g, d: d.dia, ids }); st.sem = x.semana; pintarAtleta(); toast(x.cambios + ' cambio(s) aplicados.'); }
+      try { const x = await api(st.at, 'ajustar', { hoja: st.sem.semana.hoja, g: d.g, d: d.dia, piezas, ids }); st.sem = x.semana; pintarAtleta(); toast(x.cambios + ' cambio(s) aplicados.'); }
       catch (e) { aviso('No se ha podido', e.message); }
       velo(false);
     } }, 'Aplicar') : null));
   abrirHoja(cont);
 }
 async function deshacer(d) {
+  if (!(await listo())) return;
   const b = await preguntar({ titulo: 'Deshacer', texto: 'El día vuelve a como estaba antes del último ajuste o de quitar filas desde la app (lo hecho desde entonces en esas filas se pierde).', botones: ['OK', 'CANCEL'] });
   if (b !== 'OK') return;
   velo(true);
@@ -409,6 +529,7 @@ function selectDe(lista, actual, vacio) {
   return sel;
 }
 async function editarCab(d) {
+  if (!(await listo())) return;
   const campos = [['tipo', 'Tipo de día'], ['split', 'Split'], ['enfoque', 'Enfoque'], ['fase', 'Fase J&T'], ['estado', 'Estado de la sesión']];
   velo(true, 'Cargando opciones…');
   let ops;
@@ -441,6 +562,7 @@ function mover(t, paso, min, max) {
   });
 }
 async function editarFila(d, f) {
+  if (!(await listo())) return;
   velo(true, 'Cargando…');
   let ops;
   try { ops = (await api(st.at, 'opciones', { hoja: st.sem.semana.hoja, g: d.g, fila: f.fila, campos: ['ej', 'met'] })).opciones; } catch (e) { velo(false); aviso('No se ha podido', e.message); return; }
@@ -515,6 +637,7 @@ function hojaAcciones(d) {
   abrirHoja(cont);
 }
 async function menu(fn, d, extra) {
+  if (!(await listo())) return;
   let resp = [];
   const base = { fn, hoja: st.sem.semana.hoja, g: d ? d.g : 0, d: d ? d.dia : st.sel };
   for (;;) {
@@ -536,6 +659,7 @@ async function menu(fn, d, extra) {
   }
 }
 async function pdf(d) {
+  if (!(await listo())) return;
   const w = window.open('', '_blank');
   velo(true, 'Preparando el PDF…');
   try { const r = await api(st.at, 'pdf', { hoja: st.sem.semana.hoja, g: d.g, d: d.dia }); if (w) w.location.href = r.url; else location.href = r.url; }
@@ -590,7 +714,7 @@ $('dlgX').addEventListener('click', () => window.dlgCerrar());
 window.addEventListener('popstate', () => {
   if ($('dlg').classList.contains('on')) { $('dlg').classList.remove('on'); $('dlgFr').srcdoc = ''; return; }
   if ($('fondo').classList.contains('on')) { cerrar(undefined); return; }
-  if (st.at) pintarLista();
+  if (st.at) { ocultarCambio(); st.pendiente = null; pintarLista(); }
 });
 (function () {
   const o = leerAlta(location.hash);

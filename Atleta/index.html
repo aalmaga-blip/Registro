@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3864">
+<title>Registro de entrenamiento</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Registro">
+<style>
+  html, body { margin: 0; height: 100%; background: #f4f5f7; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2937; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #f4f5f7; }
+  iframe.on { display: block; }
+  .msg { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px; gap: 14px; }
+  .msg.on { display: flex; }
+  .msg img { width: 72px; height: 72px; border-radius: 18px; }
+  .msg h1 { font-size: 19px; margin: 0; }
+  .msg p { margin: 0; color: #6b7280; max-width: 320px; }
+  .msg button { margin-top: 6px; height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: #1f3864; color: #fff; font-size: 15px; }
+  .giro { width: 34px; height: 34px; border: 3px solid #d1d5db; border-top-color: #1f3864; border-radius: 50%; animation: g 0.9s linear infinite; }
+  @keyframes g { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<iframe id="app" title="Registro" allow="clipboard-write"></iframe>
+<div class="msg" id="cargando"><div class="giro"></div><p>Cargando tu semana…</p></div>
+<div class="msg" id="sinred"><img src="icon-192.png" alt=""><h1>Sin conexión</h1><p>El registro necesita cobertura para abrirse. Lo que ya hayas anotado está guardado en el móvil y se enviará al volver la conexión.</p><button onclick="abrir()">Reintentar</button></div>
+<div class="msg" id="sinenlace"><img src="icon-192.png" alt=""><h1>Registro de entrenamiento</h1><p>Abre por primera vez el enlace que te ha enviado tu entrenador. Después ya podrás usar esta app directamente.</p></div>
+<script>
+  // Enlace del atleta: llega una vez como ?a=<enlace de la aplicación web con su código> y se guarda en el móvil.
+  var CLAVE = 'registro.enlace';
+  function valido(u) { return /^https:\/\/script\.google\.com\/(a\/[^\/]+\/)?macros\/s\/[\w-]+\/exec\?/.test(u || '') && /[?&]k=[\w-]+/.test(u); }
+  function guardado() { try { return localStorage.getItem(CLAVE) || ''; } catch (e) { return ''; } }
+  (function () {
+    var a = new URLSearchParams(location.search).get('a');
+    if (a && valido(a)) {
+      if (!/[?&]app=1/.test(a)) a += '&app=1';
+      try { localStorage.setItem(CLAVE, a); } catch (e) {}
+      history.replaceState(null, '', location.pathname);   // la app instalada se abre sin el enlace en la dirección
+    }
+  })();
+  var fr = document.getElementById('app');
+  function ver(id) {
+    ['cargando', 'sinred', 'sinenlace'].forEach(function (x) { document.getElementById(x).classList.toggle('on', x === id); });
+    fr.classList.toggle('on', id === 'app');
+  }
+  // ¿Hay conexión de verdad? (con poca cobertura el móvil puede decir que sí)
+  function hayRed() {
+    if (!navigator.onLine) return Promise.resolve(false);
+    var t = new Promise(function (ok) { setTimeout(function () { ok(false); }, 8000); });
+    var f = fetch('https://script.google.com/favicon.ico?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' })
+      .then(function () { return true; }, function () { return false; });
+    return Promise.race([f, t]);
+  }
+  var espera = null;
+  function abrir() {
+    var u = guardado();
+    if (!u) { ver('sinenlace'); return; }
+    ver('cargando');
+    hayRed().then(function (ok) {
+      if (!ok) { ver('sinred'); return; }
+      clearTimeout(espera);
+      espera = setTimeout(function () { if (!fr.classList.contains('on')) { fr.removeAttribute('src'); ver('sinred'); } }, 25000);
+      fr.onload = function () { clearTimeout(espera); ver('app'); };
+      fr.src = u;
+    });
+  }
+  window.addEventListener('online', function () { if (!fr.classList.contains('on')) abrir(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  abrir();
+</script>
+</body>
+</html>

@@ -110,6 +110,28 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 .cambio{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--prim);color:#fff;font-size:15px;box-shadow:0 -2px 10px rgba(0,0,0,.25);align-items:center;gap:10px}
 .cambio.on{display:flex}
 .cambio button{margin-left:auto;border:0;background:#fff;color:var(--prim);border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 12px;font-size:13px}
+.chips button.sel{background:var(--prim);color:#fff;border-color:var(--prim);font-weight:700}
+.grafica{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
+.grafica svg{display:block}
+.det{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:14px}
+.det h5{grid-column:1/-1;margin:10px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub)}
+.det .v{font-weight:700;text-align:right;white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(96px,38%) 1fr 52px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+.hb .bar{height:12px;border-radius:6px;background:#eef0f3;overflow:hidden}
+.hb .bar i{display:block;height:100%;border-radius:6px}
+.hb .v{text-align:right;font-weight:700}
+.stack{display:flex;height:24px;border-radius:8px;overflow:hidden;margin:6px 0 2px;background:#eef0f3}
+.stack span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;min-width:18px}
+.bloq h3{display:flex;align-items:baseline;gap:8px;cursor:pointer;margin:0}
+.bloq h3 small{margin-left:auto;font-weight:400;color:var(--sub);font-size:12px;white-space:nowrap}
+.bloq h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub)}
+.bloq .pauta{font-size:13px;margin:2px 0}
+.ley{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:6px}
+.ley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.ib svg{width:20px;height:20px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -123,6 +145,7 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 <div class="toast" id="toast"></div>
 <script>
 // App del entrenador: habla con la aplicación web (script v49 o posterior) de cada archivo de atleta con su código.
+// v52: Resumen y Resumen bloques de cada atleta (botón de la gráfica en la cabecera; necesita el script v52).
 // v50: abre al momento con lo guardado en el móvil (resumen de cada atleta y sus últimas semanas) y lo actualiza en
 // segundo plano; para cambiar algo espera a tener la semana al día.
 const VERSION_MIN = 49;
@@ -134,7 +157,7 @@ const DIAS = ['L','M','X','J','V','S','D'];
 const BOTON = {YES:'Sí', NO:'No', CANCEL:'Cancelar', OK:'Aceptar'};
 const CAMPOS = [['ser','Series',1,1,null],['rep','Reps',1,1,null],['carga','Carga',2.5,0,null],['rpe','RPE',0.5,1,10],['rir','RIR',1,0,null],['vl','%VL',5,0,100]];
 let atletas = lsGet('atletas', []);
-const st = { at: null, sem: null, sel: null, resumen: lsGet('resumen', {}), frescos: {}, fresco: true, cargaP: null, pendiente: null };
+const st = { at: null, sem: null, sel: null, resumen: lsGet('resumen', {}), frescos: {}, fresco: true, cargaP: null, pendiente: null, vista: null };
 let tocado = false;
 ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, () => { tocado = true; }, { passive: true, capture: true }));
 
@@ -310,7 +333,8 @@ const limpio = x => JSON.stringify(x, (k, v) => k && (k[0] === '_' || k === 'hoy
 function mostrarCambio(txt, fn) { $('cambioTxt').textContent = txt; $('cambio').classList.add('on'); $('cambioBt').onclick = () => { ocultarCambio(); fn(); }; }
 function ocultarCambio() { $('cambio').classList.remove('on'); }
 async function abrirAtleta(at, d, quieto) {
-  st.at = at;
+  if (st.at !== at) { RES.sel = null; RES.abiertos = {}; }   // v52
+  st.at = at; st.vista = null;
   if (!quieto) history.pushState({ v: 'atleta' }, '');
   ocultarCambio(); st.pendiente = null;
   const sinDia = d === null || d === undefined;
@@ -354,11 +378,13 @@ async function listo() {
 }
 function diaSel() { return st.sem && st.sem.dias.find(x => x.dia === st.sel); }
 function pintarAtleta() {
+  if (st.vista === 'resumen') return;   // v52: la semana se pinta al volver del resumen
   const S = st.sem, s = S.semana;
   $('cab').innerHTML = '';
   $('cab').appendChild(h('div', { class: 'top' },
     h('button', { class: 'ib', onclick: () => history.back(), 'aria-label': 'Volver' }, '‹'),
     h('h1', null, S.atleta),
+    h('button', { class: 'ib', onclick: () => abrirResumen(false), 'aria-label': 'Resumen' }, iconoRes()),   // v52
     h('button', { class: 'ib', disabled: !s || s.prev === null, onclick: () => abrirAtleta(st.at, s.prev, true), 'aria-label': 'Semana anterior' }, '«'),
     h('button', { class: 'ib', disabled: !s || s.next === null, onclick: () => abrirAtleta(st.at, s.next, true), 'aria-label': 'Semana siguiente' }, '»')));
   if (s) $('cab').appendChild(h('div', { class: 'sub' }, s.hoja + ' · ' + s.clave + ' · ' + fechaTxt(s.inicio) + ' – ' + fechaTxt(s.inicio + s.dias - 1),
@@ -620,6 +646,165 @@ async function guardar(d, p) {
   velo(false);
 }
 
+// ---------- v52: Resumen y Resumen bloques del atleta (gráficas y cifras) ----------
+const ICONO_RES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+const METRICAS = [
+  ['Carga sRPE (UA)', 'Carga sRPE', 'UA'], ['Series totales', 'Series', 'series'], ['Contactos saltos', 'Contactos', 'contactos'],
+  ['Lanzamientos', 'Lanzamientos', 'lanzamientos'], ['Volumen prog. (kg)', 'Volumen', 'kg'], ['Metros speed', 'Metros speed', 'm'],
+  ['Sesiones', 'Sesiones', 'sesiones'], ['Minutos', 'Minutos', 'min']];
+const COL_MESO = { Accumulation: '#3C78D8', Intensification: '#674EA7', Peaking: '#45818E' };
+const COL_GRUPO = [[/ZONA/, '#ea580c'], [/DIN[ÁA]MICA/, '#f97316'], [/CONTACTOS/, '#16a34a'], [/CONDITIONING/, '#7c3aed'], [/PATR[ÓO]N/, '#ea580c'], [/.*/, '#0f766e']];
+const RES = { met: 'Carga sRPE (UA)', sel: null, abiertos: {} };
+function iconoRes() { const d = document.createElement('span'); d.innerHTML = ICONO_RES; return d.firstChild; }
+function fmtN(v) {
+  if (typeof v !== 'number') return String(v === null || v === undefined ? '' : v);
+  const r = Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+  return r.toLocaleString('es-ES');
+}
+function corto(v) {
+  if (typeof v !== 'number' || !v) return v ? String(v) : '0';
+  const a = Math.abs(v);
+  if (a >= 1e6) return (Math.round(v / 1e5) / 10).toLocaleString('es-ES') + 'M';
+  if (a >= 1e4) return Math.round(v / 1e3) + 'k';
+  if (a >= 1e3) return (Math.round(v / 100) / 10).toLocaleString('es-ES') + 'k';
+  return fmtN(v);
+}
+function colorMeso(clave) { return COL_MESO[String(clave || '').split(' · ')[0]] || '#666666'; }
+function colorGrupo(g) { return (COL_GRUPO.find(x => x[0].test(g)) || [0, '#0f766e'])[1]; }
+function grupoBonito(g) { return g ? g.charAt(0) + g.slice(1).toLowerCase() : ''; }
+async function abrirResumen(quieto) {
+  const at = st.at;
+  if (!at) return;
+  if (!quieto) history.pushState({ v: 'resumen' }, '');
+  st.vista = 'resumen'; ocultarCambio();
+  const c = lsGet('res.' + at.id, null);
+  pintarResumen(c, c ? '' : 'cargando');
+  try {
+    const r = await api(at, 'tablas');
+    if (st.vista !== 'resumen' || st.at !== at) return;
+    lsSet('res.' + at.id, r); pintarResumen(r, '');
+  } catch (e) {
+    if (st.vista !== 'resumen' || st.at !== at) return;
+    pintarResumen(c, /desconocida/i.test(e.message) ? 'viejo' : (c ? 'sinact' : 'error'), e.message);
+  }
+}
+function pintarResumen(R, estado, msg) {
+  const at = st.at;
+  $('barra').style.display = 'none';
+  $('cab').innerHTML = '';
+  $('cab').appendChild(h('div', { class: 'top' }, h('button', { class: 'ib', onclick: () => history.back(), 'aria-label': 'Volver' }, '‹'),
+    h('h1', null, 'Resumen · ' + at.n), h('button', { class: 'ib', onclick: () => abrirResumen(true), 'aria-label': 'Actualizar' }, '↻')));
+  $('cab').appendChild(h('div', { class: 'sub' }, 'Pestañas Resumen y Resumen bloques' + (estado === 'sinact' ? ' · sin actualizar' : estado === 'cargando' ? ' · cargando…' : '')));
+  const m = $('main'); m.innerHTML = '';
+  if (estado === 'viejo') m.appendChild(h('div', { class: 'aviso' }, 'El script de ' + at.n + ' es anterior a la versión 52: pégala y actualiza la implementación para ver el resumen.'));
+  if (estado === 'error') m.appendChild(h('div', { class: 'aviso' }, msg || 'No se ha podido cargar.'));
+  if (!R) { if (estado === 'cargando') m.appendChild(h('div', { class: 'vacio' }, 'Cargando el resumen…')); return; }
+  const hoy = hoyNum();
+  if (R.semanas && R.semanas.filas.length) m.appendChild(tarjetaSemanas(R.semanas, hoy));
+  else m.appendChild(h('div', { class: 'card' }, h('h3', null, 'Por semana'), h('div', { class: 'muted' }, 'La pestaña Resumen no tiene semanas todavía.')));
+  if (R.bloques && R.bloques.filas.length) tarjetasBloques(R.bloques, hoy).forEach(c => m.appendChild(c));
+}
+function tarjetaSemanas(T, hoy) {
+  const ix = n => T.cab.indexOf(n);
+  const iDesde = ix('Desde'), iClave = ix('Mesociclo · Bloque');
+  const mets = METRICAS.filter(x => ix(x[0]) >= 0);
+  if (!mets.some(x => x[0] === RES.met) && mets.length) RES.met = mets[0][0];
+  const met = mets.find(x => x[0] === RES.met) || mets[0];
+  const col = ix(met[0]);
+  let iHoy = -1;
+  T.filas.forEach((f, i) => { if (typeof f[iDesde] === 'number' && f[iDesde] <= hoy) iHoy = i; });
+  if (RES.sel === null || RES.sel >= T.filas.length) RES.sel = iHoy >= 0 ? iHoy : T.filas.length - 1;
+  const card = h('div', { class: 'card' }, h('h3', null, 'Por semana'));
+  card.appendChild(h('div', { class: 'chips' }, mets.map(x => h('button', { class: x[0] === RES.met ? 'sel' : '', onclick: () => { RES.met = x[0]; pintarResumen(lsGet('res.' + st.at.id, null), ''); } }, x[1]))));
+  // barras
+  const n = T.filas.length, bw = 24, gap = 10, H = 190, top = 20, bot = 28, izq = 8;
+  const W = Math.max(Math.min(window.innerWidth - 40, 640), izq * 2 + n * (bw + gap));
+  const vals = T.filas.map(f => typeof f[col] === 'number' ? f[col] : 0);
+  const max = Math.max(1, ...vals);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  s += `<line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#d1d5db"/>`;
+  T.filas.forEach((f, i) => {
+    const x = izq + i * (bw + gap) + gap / 2, hgt = (vals[i] / max) * (H - top - bot), y = H - bot - hgt;
+    const c = colorMeso(f[iClave]), sel = i === RES.sel;
+    s += `<rect x="${x}" y="${y.toFixed(1)}" width="${bw}" height="${Math.max(hgt, vals[i] ? 2 : 0).toFixed(1)}" rx="4" fill="${c}" opacity="${sel ? 1 : 0.55}"${sel ? ' stroke="#111827" stroke-width="2"' : ''}/>`;
+    if (vals[i]) s += `<text x="${x + bw / 2}" y="${(y - 5).toFixed(1)}" font-size="10" text-anchor="middle" fill="#374151"${sel ? ' font-weight="700"' : ''}>${corto(vals[i])}</text>`;
+    s += `<text x="${x + bw / 2}" y="${H - bot + 14}" font-size="10" text-anchor="middle" fill="${i === iHoy ? '#111827' : '#6b7280'}"${i === iHoy ? ' font-weight="700"' : ''}>${String(f[0]).replace(/[<&>]/g, '')}</text>`;
+    if (i === iHoy) s += `<circle cx="${x + bw / 2}" cy="${H - 6}" r="3" fill="#fbbf24"/>`;
+    s += `<rect data-i="${i}" x="${x - gap / 2}" y="0" width="${bw + gap}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+  });
+  s += '</svg>';
+  const graf = h('div', { class: 'grafica' }); graf.innerHTML = s;
+  graf.addEventListener('click', e => { const i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i !== null && i !== undefined) { RES.sel = Number(i); const sl = graf.scrollLeft; pintarResumen(lsGet('res.' + st.at.id, null), ''); const g2 = document.querySelector('.grafica'); if (g2) g2.scrollLeft = sl; } });
+  card.appendChild(graf);
+  const mesos = []; T.filas.forEach(f => { const ms = String(f[iClave] || '').split(' · ')[0]; if (ms && mesos.indexOf(ms) < 0) mesos.push(ms); });
+  card.appendChild(h('div', { class: 'ley' }, mesos.map(ms => h('span', null, h('i', { style: 'background:' + colorMeso(ms) }), ms)), iHoy >= 0 ? h('span', null, h('i', { style: 'background:#fbbf24;border-radius:50%' }), 'semana actual') : null));
+  card.appendChild(h('div', { class: 'muted', style: 'margin-top:4px' }, 'Toca una barra para ver las cifras de esa semana.'));
+  requestAnimationFrame(() => { const x = izq + RES.sel * (bw + gap); if (graf.scrollWidth > graf.clientWidth && !graf._movido) { graf.scrollLeft = Math.max(0, x - graf.clientWidth / 2); graf._movido = true; } });
+  card.appendChild(detalleSemana(T, RES.sel));
+  return card;
+}
+function detalleSemana(T, i) {
+  const f = T.filas[i]; if (!f) return h('div');
+  const ix = n => T.cab.indexOf(n), val = n => ix(n) >= 0 ? f[ix(n)] : '';
+  const box = h('div', { class: 'det', style: 'border-top:1px solid var(--line);margin-top:10px;padding-top:8px' });
+  box.appendChild(h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:16px' }, f[0] + ' · ' + (val('Mesociclo · Bloque') || '')));
+  const fechas = [val('Desde'), val('Hasta')].map(x => typeof x === 'number' ? fechaTxt(x) : x).filter(Boolean).join(' – ');
+  box.appendChild(h('div', { class: 'muted', style: 'grid-column:1/-1' }, [fechas, val('Énfasis') && 'Énfasis: ' + val('Énfasis')].filter(Boolean).join(' · ')));
+  let g0 = null;
+  T.cab.forEach((c, j) => {
+    if (j === 0 || ['Mesociclo · Bloque', 'Énfasis', 'Desde', 'Hasta'].indexOf(c) >= 0 || !c) return;
+    const g = T.grupos[j] || '';
+    if (g !== g0) { g0 = g; if (g) box.appendChild(h('h5', null, grupoBonito(g))); }
+    box.appendChild(h('span', null, c)); box.appendChild(h('span', { class: 'v' }, fmtN(f[j])));
+  });
+  return box;
+}
+function barrasH(items, color) {
+  const max = Math.max(1, ...items.map(x => x[1]));
+  return items.map(x => h('div', { class: 'hb' }, h('span', null, x[0]), h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.max(2, x[1] / max * 100).toFixed(1) + '%;background:' + color })), h('span', { class: 'v' }, fmtN(x[1]))));
+}
+function tarjetasBloques(T, hoy) {
+  const ix = n => T.cab.indexOf(n);
+  const iDesde = ix('Desde'), iHasta = ix('Hasta');
+  let actual = null;
+  T.filas.forEach(f => { if (typeof f[iDesde] === 'number' && f[iDesde] <= hoy) actual = f[0]; });
+  if (!Object.keys(RES.abiertos).length) RES.abiertos[actual || T.filas[0][0]] = true;
+  const out = [h('div', { class: 'pieza', style: '--c:#123c3a;margin-top:18px' }, 'Por bloque')];
+  T.filas.forEach(f => {
+    const clave = f[0], abierto = !!RES.abiertos[clave];
+    const fechas = [f[iDesde], f[iHasta]].map(x => typeof x === 'number' ? fechaTxt(x) : x).filter(Boolean).join(' – ');
+    const card = h('div', { class: 'card bloq', style: 'border-left:4px solid ' + colorMeso(clave) });
+    card.appendChild(h('h3', { onclick: () => { RES.abiertos[clave] = !abierto; pintarResumen(lsGet('res.' + st.at.id, null), ''); } },
+      (abierto ? '▾ ' : '▸ ') + clave, clave === actual ? h('span', { class: 'badge', style: 'background:#fbbf24;color:#111' }, 'actual') : null, h('small', null, fechas)));
+    // sesiones por tipo de día
+    const tot = f[ix('Total')], hi = f[ix('High Day')] || 0, mo = f[ix('Mod Day')] || 0, lo = f[ix('Low Day')] || 0;
+    const sum = hi + mo + lo;
+    card.appendChild(h('div', { class: 'muted', style: 'margin-top:4px' }, (typeof tot === 'number' ? fmtN(tot) : '0') + ' sesiones · High ' + hi + ' · Mod ' + mo + ' · Low ' + lo));
+    if (sum) card.appendChild(h('div', { class: 'stack' }, [[hi, '#D93025', '#fff'], [mo, '#F9AB00', '#111'], [lo, '#1E8E3E', '#fff']].filter(x => x[0]).map(x => h('span', { style: 'flex:' + x[0] + ';background:' + x[1] + ';color:' + x[2] }, String(x[0])))));
+    if (abierto) {
+      const grupos = [];
+      T.grupos.forEach((g, j) => { if (g && grupos.indexOf(g) < 0 && !/^SESIONES/.test(g)) grupos.push(g); });
+      let condVacio = true, hayCond = false;
+      grupos.forEach(g => {
+        const cols = T.grupos.map((x, j) => x === g ? j : -1).filter(j => j >= 0);
+        if (/^PAUTAS/.test(g)) {
+          const ps = cols.map(j => [T.cab[j], f[j]]).filter(x => String(x[1] || '').trim());
+          if (ps.length) { card.appendChild(h('h4', null, 'Pautas del bloque')); ps.forEach(x => card.appendChild(h('div', { class: 'pauta' }, h('b', null, x[0] + ': '), String(x[1])))); }
+          return;
+        }
+        const items = cols.map(j => [T.cab[j], typeof f[j] === 'number' ? f[j] : 0]).filter(x => x[1]);
+        if (/CONDITIONING/.test(g)) { hayCond = true; if (items.length) condVacio = false; }
+        if (!items.length) return;
+        card.appendChild(h('h4', null, grupoBonito(g)));
+        barrasH(items, colorGrupo(g)).forEach(x => card.appendChild(x));
+      });
+      if (hayCond && condVacio) card.appendChild(h('div', { class: 'muted', style: 'margin-top:8px' }, 'Sin Conditioning en este bloque.'));
+    }
+    out.push(card);
+  });
+  return out;
+}
+
 // ---------- acciones del menú ----------
 function hojaAcciones(d) {
   const hoja = st.sem && st.sem.semana ? st.sem.semana.hoja : '';
@@ -714,6 +899,7 @@ $('dlgX').addEventListener('click', () => window.dlgCerrar());
 window.addEventListener('popstate', () => {
   if ($('dlg').classList.contains('on')) { $('dlg').classList.remove('on'); $('dlgFr').srcdoc = ''; return; }
   if ($('fondo').classList.contains('on')) { cerrar(undefined); return; }
+  if (st.vista === 'resumen') { st.vista = null; if (st.sem) pintarAtleta(); else pintarLista(); return; }   // v52
   if (st.at) { ocultarCambio(); st.pendiente = null; pintarLista(); }
 });
 (function () {

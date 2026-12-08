@@ -458,13 +458,24 @@ function tarjetaRdy(d){
 // ---------- v48: cambios del entrenador ----------
 function comprobarVer(){
   if(document.hidden||!navigator.onLine||!D||!D.semana||document.body.classList.contains('ifr'))return;
-  srv('ver',[D.semana.hoja]).then(v=>{if(v&&v!==(D.ver||''))mostrarCambio('Tu entrenador ha cambiado la sesión.','Ver los cambios',()=>irA(sel,true));}).catch(()=>{});
+  srv('ver',[D.semana.hoja]).then(v=>{if(!v||v===(D.ver||''))return;
+    if(PWA){refrescar(diaActual());return;}   // v58: la app instalada lo pone sola si puede
+    mostrarCambio('Tu entrenador ha cambiado la sesión.','Ver los cambios',()=>irA(sel,true));}).catch(()=>{});
 }
+function diaActual(){return sel!==null&&sel!==undefined?sel:hoyLocal();}
+// v58: hay algo que se perdería al repintar (pendiente de enviar o escribiendo)
+function ocupado(){const a=document.activeElement;return cola().length>0||!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
+let ocultoDesde=0;
 let accionCambio=null;
 function mostrarCambio(txt,bt,fn){$('cambioTxt').textContent=txt;$('recargar').textContent=bt;accionCambio=fn;$('cambio').classList.add('on');}
 function ocultarCambio(){$('cambio').classList.remove('on');accionCambio=null;}
 setInterval(comprobarVer,60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)comprobarVer();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ocultoDesde=Date.now();return;}
+  const largo=ocultoDesde&&Date.now()-ocultoDesde>5*60000; ocultoDesde=0;
+  if(PWA&&largo&&D&&navigator.onLine&&!document.body.classList.contains('ifr')){refrescar(diaActual());return;}   // v58
+  comprobarVer();
+});
 
 // ---------- v52: historial de pesos y e1RM, «Mis marcas» ----------
 let modalAbierto=false, modalEj=null, modalDesde=null;
@@ -673,7 +684,7 @@ function refrescar(dia){
     const misma=D.semana&&r.semana&&D.semana.inicio===r.semana.inicio;
     if(misma&&limpio(D)===limpio(r)){D.ver=r.ver;D.hoy=r.hoy;guardarCache();return;}
     const poner=()=>{const s=sel;D=r;sel=misma?s:null;pintar();guardarCache();};
-    if(!tocado){poner();return;}
+    if(!tocado||!ocupado()){const y=window.scrollY;poner();if(tocado)window.scrollTo(0,y);return;}   // v58
     mostrarCambio('Hay cambios en tu semana.','Ver',poner);
   }).catch(err=>{
     if(err.viejo){lsSet('modo','iframe');modoIframe();return;}

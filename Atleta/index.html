@@ -34,6 +34,14 @@ main{padding:10px 10px 90px;max-width:640px;margin:0 auto}
 .nom{font-weight:700;flex:1}
 .presc{font-size:14px;margin:3px 0 0 34px}
 .meta{font-size:13px;color:var(--sub);margin:2px 0 0 34px}
+.grab{margin:6px 0 0 34px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px 10px;font-size:14px}
+.grab b{color:#3730a3}
+.grab details{margin-top:4px}
+.grab summary{font-weight:700;cursor:pointer;color:#3730a3}
+.grab details div{margin-top:4px;line-height:1.45}
+.grab.ok{background:#f0fdf4;border-color:#bbf7d0}
+.test .en{margin-top:4px;font-size:14px;font-weight:600;color:#3730a3}
+.test .en.falta{color:#b45309}
 .series{margin-top:8px}
 .fila{display:grid;gap:6px;align-items:center;margin-top:6px}
 .fila .n{font-size:13px;color:var(--sub);text-align:center}
@@ -312,8 +320,17 @@ function pintarDia(){
 }
 function cabecera(e){
   return [h('div',{class:'cab'},h('span',{class:'et'},e.bloque),h('span',{class:'nom'},e.ej)),
+    ...(e.grab||[]).map(g=>bannerGrab(g)),   // v57: grabación en este ejercicio (instrucciones al principio)
     e.presc?h('div',{class:'presc'},e.presc):null,
     (e.met||e.det)?h('div',{class:'meta'},[e.met,e.det].filter(Boolean).join(' · ')):null];
+}
+function bannerGrab(g){
+  const dd0=D.dias.find(x=>x.dia===sel), t0=dd0&&dd0.tests?dd0.tests.find(x=>x.test===g.test):null;
+  const hecho=t0?t0.hecho:g.hecho;
+  const b=h('div',{class:'grab'+(hecho?' ok':'')},h('div',null,h('b',null,(hecho?'✓ Grabado: ':(g.grab?'🎥 Grábalo: ':'🎥 Test: '))+g.test)));
+  if(g.ind)b.appendChild(h('div',null,g.ind));
+  if(g.video){const dd=h('details',null,h('summary',null,'Cómo grabarlo'),h('div',null,g.video)); if(!hecho)dd.open=true; b.appendChild(dd);}
+  return b;
 }
 function nota(d,e){
   const ta=h('textarea',{class:'nota'+(e.com?' on':''),placeholder:'Nota para tu entrenador…',rows:2});
@@ -557,8 +574,10 @@ function resPartes(t){
 function valorValido(v){return /^-?[0-9]+([.,][0-9]+)?$/.test(v)||/^[0-9]+:[0-9]{1,2}([.,][0-9]+)?$/.test(v);}
 function desplegable(tit,txt,abierto,cls){const d=h('details',{class:cls||''},h('summary',null,tit),h('div',null,txt)); if(abierto)d.open=true; return d;}
 function tarjetaTests(d){
-  const box=h('div',{class:'tests'},h('h3',null,d.dia===D.hoy?'Tests de hoy':'Tests programados este día'),
-    h('p',null,'Tu entrenador te ha programado estos tests: mira cómo se hacen y cómo grabarlos, y apunta el resultado.'));
+  const hayG=d.tests.some(t=>t.grab), hayT=d.tests.some(t=>!t.grab);   // v57
+  const que=hayG&&hayT?'Grabaciones y tests':hayG?'Grabaciones':'Tests';
+  const box=h('div',{class:'tests'},h('h3',null,'🎥 '+que+(d.dia===D.hoy?' de hoy':' de este día')),
+    h('p',null,hayG?'Antes de empezar: mira qué tienes que grabar, cómo se graba y en qué ejercicio va. Graba, mándale los vídeos a tu entrenador y márcalo.'+(hayT?' En los tests, apunta el resultado.':''):'Tu entrenador te ha programado estos tests: mira cómo se hacen y cómo grabarlos, y apunta el resultado.'));
   d.tests.forEach(t=>box.appendChild(itemTest(d,t)));
   return box;
 }
@@ -566,10 +585,14 @@ function itemTest(d,t){
   const pr=resPartes(t);
   if(t._val===undefined)t._val=pr.val;
   if(t._nota===undefined)t._nota=pr.nota;
-  const tx=h('div',{class:'test'},h('div',{class:'tcab'},h('b',null,t.test),h('span',{class:'tag'},t.apunta==='Tests'?(t.uni||'resultado'):t.apunta)));
+  const tx=h('div',{class:'test'},h('div',{class:'tcab'},h('b',null,t.test),h('span',{class:'tag'},t.grab?'🎥 Grabación':t.apunta==='Tests'?(t.uni||'resultado'):t.apunta)));
+  if(t.en)tx.appendChild(h('div',{class:'en'+(t.en.falta?' falta':'')},t.en.falta?'Va en el ejercicio '+t.en.bloque+' de la sesión':'Va en la sesión: '+t.en.bloque+' · '+t.en.ej));   // v57
+  else if(t.grab)tx.appendChild(h('div',{class:'en'},'Aparte, al principio de la sesión'));
   if(t.ind)tx.appendChild(h('div',{class:'ind'},t.ind));
   if(t.prot)tx.appendChild(desplegable('Cómo se hace',t.prot,false,''));
   if(t.video)tx.appendChild(desplegable('🎥 Cómo grabarlo',t.video,!t.hecho,'vid'));
+  if(t.mat)tx.appendChild(desplegable('Material',t.mat,false,''));
+  if(t.salen)tx.appendChild(desplegable('Qué saca tu entrenador de este vídeo',t.salen,false,''));
   const nota=h('input',{placeholder:'Nota para tu entrenador (opcional)',enterkeyhint:'done',autocomplete:'off'}); nota.value=t._nota||'';
   nota.addEventListener('input',()=>{t._nota=nota.value;});
   const enviarTest=(valor,hecho)=>{
@@ -587,11 +610,11 @@ function itemTest(d,t){
       if(!v&&!t.hecho){toast('Escribe el resultado.');return;}
       t._val=v; enviarTest(v,!!v);}},t.hecho?'Guardar cambios':'Guardar resultado'));
   }else{
-    tx.appendChild(h('p',{class:'muted',style:'margin:8px 0 0'},t.apunta==='RM'?'Anota las series en el ejercicio de la sesión (Realizado): el e1RM se calcula solo.':'Grábalo y mándale el vídeo a tu entrenador: lo puntúa él.'));
+    tx.appendChild(h('p',{class:'muted',style:'margin:8px 0 0'},t.grab?'Grábalo y mándale el vídeo a tu entrenador: los datos los saca él.':t.apunta==='RM'?'Anota las series en el ejercicio de la sesión (Realizado): el e1RM se calcula solo.':'Grábalo y mándale el vídeo a tu entrenador: lo puntúa él.'));
     tx.appendChild(h('div',{class:'ent',style:'grid-template-columns:1fr'},nota));
-    tx.appendChild(h('button',{class:'enviar'+(t.hecho?' no':''),onclick:()=>enviarTest('',!t.hecho)},t.hecho?'Marcar como no hecho':'Hecho ✓'));
+    tx.appendChild(h('button',{class:'enviar'+(t.hecho?' no':''),onclick:()=>{enviarTest('',!t.hecho);}},t.hecho?'Marcar como no hecho':(t.grab?'Grabado y enviado ✓':'Hecho ✓')));
   }
-  if(t.hecho)tx.insertBefore(h('div',{class:'hecho-t'},'Hecho ✓'+(t.res?' · '+t.res:'')),tx.children[1]||null);
+  if(t.hecho)tx.insertBefore(h('div',{class:'hecho-t'},(t.grab?'Grabado y enviado ✓':'Hecho ✓')+(t.res?' · '+t.res:'')),tx.children[1]||null);
   return tx;
 }
 function buscarTest(op){

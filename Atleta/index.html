@@ -34,6 +34,11 @@ main{padding:10px 10px 90px;max-width:640px;margin:0 auto}
 .nom{font-weight:700;flex:1}
 .presc{font-size:14px;margin:3px 0 0 34px}
 .meta{font-size:13px;color:var(--sub);margin:2px 0 0 34px}
+.avisos{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.avisos p{margin:4px 0 8px;color:#7c2d12}
+.avisos .acc{display:flex;gap:8px}
+.avisos button{height:40px;border-radius:8px;border:1px solid #fdba74;background:#fff;padding:0 14px;font-size:15px}
+.avisos button.si{background:#ea580c;color:#fff;border-color:#ea580c;font-weight:700}
 .grab{margin:6px 0 0 34px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:6px 10px;font-size:14px}
 .grab b{color:#3730a3}
 .grab details{margin-top:4px}
@@ -200,7 +205,8 @@ function enviar(){
 function srv(fn,args){
   if(PWA) return apiReg('reg.'+fn,{args:args}).then(j=>j.r);
   return new Promise((ok,ko)=>{const r=google.script.run.withSuccessHandler(ok).withFailureHandler(ko);
-    r[{semana:'registroLeer',guardar:'registroGuardar',ver:'registroVer',historial:'registroHistorial',marcas:'registroMarcas'}[fn]](K,...args);});
+    r[{semana:'registroLeer',guardar:'registroGuardar',ver:'registroVer',historial:'registroHistorial',marcas:'registroMarcas',
+      avisoClave:'registroAvisoClave',avisoAlta:'registroAvisoAlta',avisoBaja:'registroAvisoBaja'}[fn]](K,...args);});
 }
 function buscarEj(op){
   if(!D.semana||D.semana.hoja!==op.hoja)return null;
@@ -307,6 +313,7 @@ function pintarDia(){
     d.tipo?h('span',{class:'badge',style:'background:'+(COL_DIA[d.tipo]||'#6b7280')+';color:'+(d.tipo==='Mod Day'?'#111':'#fff')},d.tipo):null,
     d.estado?h('span',{class:'badge',style:'background:#6b7280'},d.estado):null);
   m.appendChild(ses);
+  const av=bannerAvisos(); if(av) m.appendChild(av);   // v59
   if(d.dia===D.hoy&&(d.sesion||d.ejercicios.length)&&!d.estado&&D.items) m.appendChild(tarjetaRdy(d));   // v48
   if(d.tests&&d.tests.length) m.appendChild(tarjetaTests(d));   // v52
   if(!d.ejercicios.length){m.appendChild(h('div',{class:'vacio'},d.sesion?'Esta sesión todavía no tiene ejercicios.':(d.dia===D.hoy?'Hoy no hay sesión programada.':'No hay sesión programada este día.')));return;}
@@ -634,6 +641,53 @@ function buscarTest(op){
   return d.tests.find(t=>t.fila===op.fila&&t.test===op.test)||d.tests.find(t=>t.test===op.test)||null;
 }
 
+// ---------- v59: avisos en el móvil ----------
+function avisosPosibles(){return PWA&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function instalada(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function bannerAvisos(){
+  if(!PWA||lsGet('aviso','')==='si'&&'Notification' in window&&Notification.permission==='granted')return null;
+  const no=lsGet('avisoNo',0); if(no&&Date.now()-no<14*864e5)return null;
+  const cerrar=h('button',{class:'no',onclick:()=>{lsSet('avisoNo',Date.now());pintarDia();}},'Ahora no');
+  if(IOS&&!instalada()) return h('div',{class:'avisos'},h('b',null,'🔔 Avisos de tu entrenador'),
+    h('p',null,'Para recibirlos en el iPhone, añade esta app a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y ábrela desde ahí.'),cerrar);
+  if(!avisosPosibles())return null;
+  if('Notification' in window&&Notification.permission==='denied') return h('div',{class:'avisos'},h('b',null,'🔔 Avisos desactivados'),
+    h('p',null,'Has bloqueado los avisos de esta app: puedes darles permiso en los ajustes del móvil (Notificaciones).'),cerrar);
+  return h('div',{class:'avisos'},h('b',null,'🔔 ¿Quieres avisos en el móvil?'),
+    h('p',null,'La sesión de mañana (la víspera a las 20:00), los cambios de tu entrenador y un recordatorio del RPE.'),
+    h('div',{class:'acc'},h('button',{class:'si',onclick:()=>activarAvisos()},'Activar avisos'),cerrar));
+}
+function b64uABytes(t){const b=atob(t.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((t.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+function bytesAB64u(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function guardarCfgSW(){
+  if(!('caches' in window))return Promise.resolve();
+  return caches.open('cfg-registro').then(c=>c.put('cfg',new Response(JSON.stringify({exec:EXEC,k:K}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+}
+async function suscribir(){
+  const reg=await navigator.serviceWorker.ready;
+  const clave=await srv('avisoClave',[]);
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&sub.options&&sub.options.applicationServerKey&&bytesAB64u(sub.options.applicationServerKey)!==clave){await sub.unsubscribe();sub=null;}
+  if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uABytes(clave)});
+  await srv('avisoAlta',[{endpoint:sub.endpoint,ua:navigator.userAgent}]);
+  await guardarCfgSW();
+  lsSet('aviso','si'); lsSet('avisoAlta',hoyLocal());
+}
+async function activarAvisos(){
+  if(!navigator.onLine){toast('Sin conexión: actívalos cuando tengas cobertura.');return;}
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('Sin permiso no hay avisos: puedes darlo en los ajustes del móvil.');pintarDia();return;}
+    toast('Activando…'); await suscribir(); toast('Avisos activados ✓'); pintarDia();
+  }catch(e){toast('No se han podido activar los avisos: '+(e&&e.message||e));}
+}
+// Al abrir: con permiso, se renueva el alta una vez al día (por si el móvil ha cambiado la dirección)
+function renovarAvisos(){
+  if(!avisosPosibles()||Notification.permission!=='granted'||lsGet('aviso','')!=='si'||!navigator.onLine)return;
+  guardarCfgSW();
+  if(lsGet('avisoAlta',0)!==hoyLocal()) suscribir().catch(()=>{});
+}
+
 // ---------- cambiar de semana ----------
 function irA(dia,mantener){
   if(dia===null||dia===undefined)return;
@@ -717,6 +771,8 @@ function leerEnlace(){
   try{return localStorage.getItem(CLAVE_ENLACE)||'';}catch(e){return '';}
 }
 function arrancar(){
+  const qd=Number(new URLSearchParams(location.search).get('dia'))||0;   // v59: abierta desde un aviso
+  if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.dia&&D)irA(Number(e.data.dia),true);});
   if(!IOS){const m=document.createElement('link');m.rel='manifest';m.href='manifest.webmanifest';document.head.appendChild(m);}
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
   const enl=leerEnlace();
@@ -731,8 +787,9 @@ function arrancar(){
   }
   const hoy=hoyLocal(), c=cacheDe(hoy);
   if(c){D=c;D.hoy=hoy;D.dia=hoy;pintar();} else pantalla('cargando');
-  refrescar(hoy);
+  if(qd&&qd!==hoy) irA(qd,true); else refrescar(hoy);
   if(cola().length) programar(500);
+  setTimeout(renovarAvisos,3000);   // v59
 }
 if(PWA) arrancar(); else {pintar(); if(cola().length) programar(500);}
 </script></body></html>

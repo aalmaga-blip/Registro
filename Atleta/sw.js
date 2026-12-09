@@ -1,7 +1,7 @@
-// App del registro del atleta (v58). La página (index.html) se pide primero a la red, sin la caché del navegador,
+// App del registro del atleta (v59: avisos en el móvil). La página (index.html) se pide primero a la red, sin la caché del navegador,
 // para que una versión nueva se vea en cuanto se abre; sin conexión, o si la red tarda más de 4 s, se usa la guardada.
 // Iconos y manifiesto: los guardados, y se actualizan en segundo plano. Los datos van siempre por la red.
-var CACHE = 'registro-v5';
+var CACHE = 'registro-v6';
 var FICHEROS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 var ESPERA = 4000;
 self.addEventListener('install', function (e) {
@@ -42,5 +42,38 @@ self.addEventListener('fetch', function (e) {
       }).catch(function () { return guardada; });
       return guardada || red;
     });
+  }));
+});
+
+// v59: avisos. El aviso llega vacío: se pide el título y el texto a la hoja (reg.aviso) con el enlace que guarda la app
+// en la caché «cfg-registro»; si no contesta en 6 s, se enseña uno genérico.
+self.addEventListener('push', function (e) {
+  var generico = { titulo: 'Entrenamiento', texto: 'Tienes novedades en tu registro.', dia: null };
+  var pedir = caches.open('cfg-registro').then(function (c) { return c.match('cfg'); }).then(function (r) { return r ? r.json() : null; })
+    .then(function (cfg) {
+      if (!cfg || !cfg.exec) return null;
+      return fetch(cfg.exec, { method: 'POST', body: JSON.stringify({ a: 'reg.aviso', k: cfg.k }) })
+        .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j.r : null; });
+    }).catch(function () { return null; });
+  var tarde = new Promise(function (ok) { setTimeout(function () { ok(null); }, 6000); });
+  e.waitUntil(Promise.race([pedir, tarde]).then(function (m) {
+    m = m || generico;
+    return self.registration.showNotification(m.titulo || generico.titulo, {
+      body: m.texto || generico.texto, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'registro',
+      renotify: true, data: { dia: m.dia || null }
+    });
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var dia = e.notification.data && e.notification.data.dia;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) {
+      if (cs[i].url.indexOf(self.registration.scope) === 0 && 'focus' in cs[i]) {
+        if (dia) cs[i].postMessage({ dia: dia });
+        return cs[i].focus();
+      }
+    }
+    return self.clients.openWindow('./' + (dia ? '?dia=' + dia : ''));
   }));
 });

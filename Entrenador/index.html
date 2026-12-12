@@ -226,7 +226,7 @@ function mostrarMensajes(r, titulo) {
 }
 const NOMBRE_MENU = { rehacerPrepDia: 'Rehacer Prep', rehacerPrepSemana: 'Rehacer Prep de la semana', elegirJTDia: 'Ejercicios automáticos',
   elegirJTSemana: 'Ejercicios automáticos de la semana', vaciarRecargarDia: 'Vaciar y recargar', vaciarRecargarSemana: 'Vaciar y recargar la semana',
-  precargarVaciosSemana: 'Precargar días vacíos', propagarSemana: 'Propagar la semana', cambiarEstructuraDia: 'Cambiar estructura', prescribirConditioning: 'Prescribir Conditioning' };
+  precargarVaciosSemana: 'Precargar días vacíos', propagarSemana: 'Propagar la semana', cambiarEstructuraDia: 'Cambiar estructura', prescribirConditioning: 'Prescribir Conditioning', moverSesionDia: 'Mover a otro día' };
 
 // ---------- altas ----------
 function leerAlta(txt) {
@@ -812,7 +812,8 @@ function hojaAcciones(d) {
   const cont = h('div', { class: 'menu' }, h('h3', null, 'Acciones'));
   if (d) cont.appendChild(h('h4', null, 'Este día · ' + d.titulo));
   if (d) cont.appendChild(h('div', null, it('Rehacer Prep', 'rehacerPrepDia'), it('Elegir ejercicios automáticos', 'elegirJTDia'),
-    it('Vaciar y recargar', 'vaciarRecargarDia'), it('Cambiar estructura…', 'cambiarEstructuraDia'), d.filas.length ? it('Sesión en PDF', 'pdf') : null));
+    it('Vaciar y recargar', 'vaciarRecargarDia'), it('Cambiar estructura…', 'cambiarEstructuraDia'), d.cab.sesion || d.filas.length ? it('Mover a otro día…', 'moverSesionDia') : null,
+    d.filas.length ? it('Sesión en PDF', 'pdf') : null));
   cont.appendChild(h('h4', null, 'Semana · ' + hoja));
   cont.appendChild(h('div', null, it('Precargar días vacíos', 'precargarVaciosSemana'), it('Rehacer Prep', 'rehacerPrepSemana'),
     it('Elegir ejercicios automáticos', 'elegirJTSemana'), it('Vaciar y recargar', 'vaciarRecargarSemana'), it('Propagar al resto del bloque', 'propagarSemana')));

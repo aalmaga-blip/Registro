@@ -420,7 +420,7 @@ function tarjetaRdy(d){
   if(!d._rdyEdit&&d.rdy&&d.rdy.fat!==''){
     const tot=D.items.reduce((a,it)=>a+(Number(d.rdy[it.k])||0),0);
     return h('div',{class:'rdy'},h('h3',null,'Readiness enviado ✓'),
-      h('p',null,'Total '+tot+'/25'+(d.rdy.mz?' · molestia: '+d.rdy.mz+(d.rdy.ml?' '+d.rdy.ml.toLowerCase():'')+(d.rdy.mi!==''?' · '+d.rdy.mi+'/10':''):'')+'. Tu entrenador lo ve y puede ajustar la sesión.'),
+      h('p',null,'Total '+tot+'/'+D.items.length*5+(d.rdy.mz?' · molestia: '+d.rdy.mz+(d.rdy.ml?' '+d.rdy.ml.toLowerCase():'')+(d.rdy.mi!==''?' · '+d.rdy.mi+'/10':''):'')+'. Tu entrenador lo ve y puede ajustar la sesión.'),
       h('div',{class:'acc'},h('button',{onclick:()=>{d._rdyEdit=true;pintarDia();}},'Cambiar respuestas')));
   }
   const r=d._rdy||(d._rdy=lsGet(clave,null)||Object.assign({fat:'',sue:'',dol:'',est:'',ani:'',horas:'',mz:'',ml:'',mi:''},d.rdy||{}));
@@ -456,7 +456,7 @@ function tarjetaRdy(d){
     const op={t:'rdy',key:'rdy|'+D.semana.hoja+'|'+d.dia,hoja:D.semana.hoja,dia:d.dia,horas:r.horas,mz:r.mol?r.mz:'',ml:r.mol?r.ml:'',mi:r.mol?r.mi:''};
     D.items.forEach(it=>{op[it.k]=r[it.k];});
     encolar(op);
-    d.rdy={fat:r.fat,sue:r.sue,dol:r.dol,est:r.est,ani:r.ani,horas:r.horas,mz:op.mz,ml:op.ml,mi:op.mi}; d._rdyEdit=false;
+    d.rdy={fat:r.fat,sue:r.sue,dol:r.dol,ani:r.ani,horas:r.horas,mz:op.mz,ml:op.ml,mi:op.mi}; d._rdyEdit=false;
     pintarDia(); window.scrollTo(0,0);
   }},'Enviar'));
   return box;

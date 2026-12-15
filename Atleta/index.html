@@ -423,7 +423,7 @@ function tarjetaRdy(d){
       h('p',null,'Total '+tot+'/'+D.items.length*5+(d.rdy.mz?' · molestia: '+d.rdy.mz+(d.rdy.ml?' '+d.rdy.ml.toLowerCase():'')+(d.rdy.mi!==''?' · '+d.rdy.mi+'/10':''):'')+'. Tu entrenador lo ve y puede ajustar la sesión.'),
       h('div',{class:'acc'},h('button',{onclick:()=>{d._rdyEdit=true;pintarDia();}},'Cambiar respuestas')));
   }
-  const r=d._rdy||(d._rdy=lsGet(clave,null)||Object.assign({fat:'',sue:'',dol:'',est:'',ani:'',horas:'',mz:'',ml:'',mi:''},d.rdy||{}));
+  const r=d._rdy||(d._rdy=lsGet(clave,null)||Object.assign({fat:'',sue:'',dol:'',est:'',ani:'',horas:'',hrv:'',mz:'',ml:'',mi:''},d.rdy||{}));
   if(r.mol===undefined) r.mol=!!r.mz;
   const guardar=()=>lsSet(clave,r);
   const box=h('div',{class:'rdy'},h('h3',null,'Antes de empezar: ¿cómo llegas hoy?'),h('p',null,'Contesta cómo estás ahora mismo: 1 = muy mal, 5 = muy bien. Menos de 30 segundos.'));
@@ -436,6 +436,10 @@ function tarjetaRdy(d){
   const hs=h('input',{inputmode:'decimal',placeholder:'Horas de sueño (p. ej. 7,5)'}); hs.value=String(r.horas===undefined||r.horas===null?'':r.horas).replace('.',',');
   hs.addEventListener('change',()=>{r.horas=hs.value.trim().replace(',','.');guardar();});
   box.appendChild(h('div',{class:'it'},'Horas de sueño')); box.appendChild(hs);
+  const hv=h('input',{inputmode:'decimal',placeholder:'rMSSD en ms (p. ej. 65)'}); hv.value=String(r.hrv===undefined||r.hrv===null?'':r.hrv).replace('.',',');   // v63
+  hv.addEventListener('change',()=>{r.hrv=hv.value.trim().replace(',','.');guardar();});
+  box.appendChild(h('div',{class:'it'},'HRV en reposo (si la mides)')); box.appendChild(hv);
+  box.appendChild(h('div',{style:'font-size:12px;color:var(--sub);margin-top:4px'},'Al despertar, tumbado y con la misma app cada día.'));
   box.appendChild(h('div',{class:'it'},'¿Alguna molestia o dolor localizado?'));
   box.appendChild(h('div',{class:'esc',style:'grid-template-columns:1fr 1fr'},
     h('button',{class:r.mol?'':'sel',onclick:()=>{r.mol=false;r.mz='';r.ml='';r.mi='';guardar();pintarDia();}},'No'),
@@ -453,10 +457,10 @@ function tarjetaRdy(d){
   }
   const listo=D.items.every(it=>Number(r[it.k])>=1)&&(!r.mol||!!r.mz);
   box.appendChild(h('button',{class:'enviar',disabled:!listo,onclick:()=>{
-    const op={t:'rdy',key:'rdy|'+D.semana.hoja+'|'+d.dia,hoja:D.semana.hoja,dia:d.dia,horas:r.horas,mz:r.mol?r.mz:'',ml:r.mol?r.ml:'',mi:r.mol?r.mi:''};
+    const op={t:'rdy',key:'rdy|'+D.semana.hoja+'|'+d.dia,hoja:D.semana.hoja,dia:d.dia,horas:r.horas,hrv:r.hrv,mz:r.mol?r.mz:'',ml:r.mol?r.ml:'',mi:r.mol?r.mi:''};
     D.items.forEach(it=>{op[it.k]=r[it.k];});
     encolar(op);
-    d.rdy={fat:r.fat,sue:r.sue,dol:r.dol,ani:r.ani,horas:r.horas,mz:op.mz,ml:op.ml,mi:op.mi}; d._rdyEdit=false;
+    d.rdy={fat:r.fat,sue:r.sue,dol:r.dol,ani:r.ani,horas:r.horas,hrv:r.hrv,mz:op.mz,ml:op.ml,mi:op.mi}; d._rdyEdit=false;
     pintarDia(); window.scrollTo(0,0);
   }},'Enviar'));
   return box;

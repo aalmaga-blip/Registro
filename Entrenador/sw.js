@@ -1,6 +1,6 @@
 // App del entrenador (v50): se abre al momento con lo guardado en el móvil y se actualiza en segundo plano
 // (la versión nueva de la app se ve la siguiente vez que se abre). Los datos van siempre por la red.
-var CACHE = 'entrenador-v2';
+var CACHE = 'entrenador-v5';   // v65: CMJ en el readiness
 var FICHEROS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

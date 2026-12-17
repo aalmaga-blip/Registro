@@ -454,6 +454,7 @@ function tarjetaRdy(d) {
     const extra = [];
     if (r.horas !== '') extra.push('Sueño: ' + num(r.horas) + ' h');
     if (r.hrv !== undefined && r.hrv !== '') extra.push('HRV: ' + num(r.hrv) + ' ms' + (r.hrvEst ? ' · ' + r.hrvEst : ''));   // v63
+    if (r.cmj) extra.push('CMJ: ' + r.cmj);   // v65
     if (r.mz) extra.push('Molestia: ' + r.mz + (r.ml ? ' ' + r.ml.toLowerCase() : '') + (r.mi !== '' ? ' · ' + r.mi + '/10' : ''));
     if (extra.length) card.appendChild(h('div', { class: 'muted' }, extra.join(' · ')));
     if (r.aj) card.appendChild(h('div', { class: 'muted', style: 'margin-top:4px' }, 'Ajustes: ' + r.aj));

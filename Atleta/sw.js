@@ -1,7 +1,7 @@
 // App del registro del atleta (v59: avisos en el móvil). La página (index.html) se pide primero a la red, sin la caché del navegador,
 // para que una versión nueva se vea en cuanto se abre; sin conexión, o si la red tarda más de 4 s, se usa la guardada.
 // Iconos y manifiesto: los guardados, y se actualizan en segundo plano. Los datos van siempre por la red.
-var CACHE = 'registro-v7';   // v62: icono de la barra de notificaciones (badge-96.png)
+var CACHE = 'registro-v10';   // v65: velocidad (m/s y %VL) por serie
 var FICHEROS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'badge-96.png'];
 var ESPERA = 4000;
 self.addEventListener('install', function (e) {

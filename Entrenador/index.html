@@ -820,7 +820,8 @@ function hojaAcciones(d) {
   cont.appendChild(h('div', null, it('Precargar días vacíos', 'precargarVaciosSemana'), it('Rehacer Prep', 'rehacerPrepSemana'),
     it('Elegir ejercicios automáticos', 'elegirJTSemana'), it('Vaciar y recargar', 'vaciarRecargarSemana'), it('Propagar al resto del bloque', 'propagarSemana')));
   cont.appendChild(h('h4', null, 'Atleta'));
-  cont.appendChild(h('div', null, h('button', { onclick: () => { cerrar(); hojaAviso(); } }, 'Aviso por email del readiness…')));
+  cont.appendChild(h('div', null, h('button', { onclick: () => { cerrar(); hojaTests(d); } }, 'Apuntar tests…'),   // v68
+    h('button', { onclick: () => { cerrar(); hojaAviso(); } }, 'Aviso por email del readiness…')));
   cont.appendChild(h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => cerrar() }, 'Cerrar')));
   abrirHoja(cont);
 }
@@ -864,6 +865,64 @@ async function hojaAviso() {
     velo(false);
   } }, (r.aviso === o ? '✓ ' : '') + o)));
   abrirHoja(cont);
+}
+
+// ---------- v68: apuntar resultados de tests (p. ej. los de MySprint) en la pestaña Tests ----------
+const GRUPOS_TEST = [
+  ['Sprint (MySprint)', ['Sprint 10 m', 'Sprint 20 m', 'Sprint 30 m', 'Sprint 40 m', 'Perfil F-V de sprint · F0', 'Perfil F-V de sprint · V0', 'Perfil F-V de sprint · Pmax', 'Perfil F-V de sprint · DRF', 'MSS']],
+  ['ADA (MySprint)', ['ADA · distancia de frenado', 'ADA · deceleración media']],
+  ['Saltos (My Jump)', ['CMJ · altura', 'CMJ · RSImod', 'SJ · altura', 'Drop jump · RSI', '10/5 RJT · RSI']]
+];
+function diaDeFecha(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; }
+function fechaInput(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+async function hojaTests(d) {
+  velo(true, 'Cargando los tests…');
+  let lista;
+  try { lista = (await api(st.at, 'testsLista')).tests || []; }
+  catch (e) { velo(false); aviso('No se ha podido', /desconocida/i.test(e.message) ? 'Para apuntar tests desde aquí, pega en el archivo de ' + st.at.n + ' la versión 68 del script (o posterior) y actualiza la implementación.' : e.message); return; }
+  velo(false);
+  const porNombre = {}; lista.forEach(x => { porNombre[x.t] = x; });
+  const filas = [];   // [{ t, inp, nota }]
+  const caja = h('div');
+  const fecha = h('input', { type: 'date' }); fecha.value = fechaInput(d ? d.dia : (st.sel !== null && st.sel !== undefined ? st.sel : hoyNum()));
+  const anadir = t => {
+    if (!porNombre[t] || filas.some(f => f.t === t)) return;
+    const x = porNombre[t];
+    const inp = h('input', { inputmode: 'decimal', placeholder: x.uni || 'valor', enterkeyhint: 'next', autocomplete: 'off' });
+    const fila = { t, inp };
+    const quitar = h('button', { class: 'btn', style: 'flex:0 0 44px;padding:0', 'aria-label': 'Quitar', onclick: () => { filas.splice(filas.indexOf(fila), 1); el.remove(); } }, '✕');
+    const el = h('div', { class: 'campo' }, h('span', null, t + (x.uni ? ' (' + x.uni + ')' : '') + (x.ult !== '' ? ' · último: ' + x.ult + (x.fecha !== null ? ' el ' + fechaTxt(x.fecha) : '') : '')),
+      h('div', { style: 'display:flex;gap:6px' }, inp, quitar));
+    filas.push(fila); caja.appendChild(el);
+    return inp;
+  };
+  const grupos = h('div', { class: 'fila' }, GRUPOS_TEST.filter(g => g[1].some(t => porNombre[t])).map(g =>
+    h('button', { class: 'btn', onclick: () => { let p = null; g[1].forEach(t => { const i = anadir(t); if (i && !p) p = i; }); if (p) p.focus(); } }, '+ ' + g[0])));
+  const otro = h('select');
+  otro.appendChild(h('option', { value: '' }, '+ Otro test…'));
+  let og = null, cap = null;
+  lista.forEach(x => { if (x.cap !== cap) { cap = x.cap; og = h('optgroup', { label: cap || 'Otros' }); otro.appendChild(og); } og.appendChild(h('option', { value: x.t }, x.t)); });
+  otro.addEventListener('change', () => { const i = anadir(otro.value); otro.value = ''; if (i) i.focus(); });
+  const nota = h('input', { placeholder: 'Nota (opcional, va con cada test)', autocomplete: 'off' });
+  const guardarT = async () => {
+    const dia = diaDeFecha(fecha.value);
+    if (dia === null) { toast('Elige la fecha.'); return; }
+    const envio = filas.map(f => ({ t: f.t, v: f.inp.value.trim().replace('−', '-'), nota: nota.value.trim() })).filter(f => f.v);
+    if (!envio.length) { toast('Escribe al menos un resultado.'); return; }
+    const malo = envio.find(f => !/^-?\d+([.,]\d+)?$/.test(f.v) && !/^\d+:\d{1,2}([.,]\d+)?$/.test(f.v));
+    if (malo) { toast('Revisa «' + malo.t + '»: solo el número (40,3) o un tiempo (1:45).'); return; }
+    cerrar(); velo(true, 'Apuntando…');
+    try {
+      const r = await api(st.at, 'apuntarTests', { d: dia, filas: envio });
+      toast(envio.length + ' resultado(s) apuntados en Tests' + (r.cambiadas ? ' (' + r.cambiadas + ' corregidos)' : '') + '.');
+    } catch (e) { aviso('No se ha podido', e.message); }
+    velo(false);
+  };
+  abrirHoja(h('div', null, h('h3', null, 'Apuntar tests · ' + st.at.n),
+    h('div', { class: 'txt' }, 'Van a la pestaña Tests con esta fecha. Si ya apuntaste ese test ese día desde aquí, se corrige.'),
+    h('label', { class: 'campo' }, h('span', null, 'Fecha'), fecha),
+    grupos, caja, h('label', { class: 'campo' }, otro), h('label', { class: 'campo' }, nota),
+    h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => cerrar() }, 'Cancelar'), h('button', { class: 'btn prim', onclick: guardarT }, 'Guardar'))));
 }
 
 // ---------- diálogos del script (Cambiar estructura, Prescribir Conditioning) dentro de la app ----------

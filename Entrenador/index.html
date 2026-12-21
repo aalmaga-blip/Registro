@@ -132,6 +132,40 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 .ley{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:6px}
 .ley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .ib svg{width:20px;height:20px;vertical-align:middle}
+/* v69: fichas de Entrevista inicial y Valoración */
+body.ancho main{max-width:960px}
+.fitabs{padding-top:8px}.fitabs button{background:rgba(255,255,255,.15);color:#fff;border-color:transparent;font-size:14px}
+.fitabs button.sel{background:#fff;color:var(--prim)}
+#fiEvals button{font-size:13px;background:rgba(255,255,255,.15);color:#fff;border-color:transparent}#fiEvals button.sel{background:#fff;color:var(--prim)}
+.fisec{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--prim);margin:18px 4px 8px}
+.fi h3.fiblq{font-size:16px;margin:2px 0 8px;display:flex;align-items:baseline;gap:8px}
+.fi h3.fiblq.opc{cursor:pointer;color:var(--sub)}
+.fi h3.fiblq small{margin-left:auto;font-weight:400;font-size:12px;color:var(--acc)}
+.finota{font-size:13px;color:var(--sub);margin:2px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.finota.abierta{display:block}
+.fif{border-top:1px solid var(--line);padding:8px 0}
+.fil{font-size:15px;font-weight:600;margin-bottom:4px}
+.fics{display:flex;flex-wrap:wrap;gap:6px 10px}
+.fic{flex:1 1 160px;min-width:0}
+.fic.largo{flex-basis:100%}
+.ficl{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+.fic input,.fic select,.fic textarea{width:100%;height:44px;border:1px solid #d1d5db;border-radius:9px;padding:0 10px;font-size:16px;background:#fffdf5;color:var(--txt)}
+.fic textarea{padding:10px;font:16px/1.3 inherit;resize:none;overflow:hidden}
+.fiauto{min-height:40px;display:flex;align-items:center;padding:0 10px;border-radius:9px;background:#f3f4f6;font-weight:700;font-size:15px}
+.fiauto.vacio2{color:#9ca3af;font-weight:400}
+.fiops{display:flex;flex-wrap:wrap;gap:6px}
+.fiops button{min-height:42px;border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:6px 12px;font-size:15px}
+.fiops button.sel{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.fif.fichk{display:flex;align-items:center;gap:10px;cursor:pointer}
+.fif.fichk .fil{flex:1;font-weight:400;margin:0}
+.fichks{display:flex;gap:6px}
+.fick{min-width:56px;height:44px;border:1px solid #d1d5db;background:#fff;border-radius:10px;font-size:15px;font-weight:700;color:var(--sub)}
+.fick.on{background:var(--rojo);border-color:var(--rojo);color:#fff}
+.fitab{display:flex;flex-direction:column;gap:8px;margin:6px 0}
+.fitr{display:flex;flex-wrap:wrap;gap:6px 10px;background:#f9fafb;border-radius:10px;padding:8px}
+.fitr .fic{flex:1 1 130px}
+.fimas{margin:2px 0 8px;width:100%}
+.fidate{padding:8px 12px}
 </style>
 </head>
 <body>
@@ -145,6 +179,7 @@ main{padding:10px 10px calc(96px + env(safe-area-inset-bottom));max-width:680px;
 <div class="toast" id="toast"></div>
 <script>
 // App del entrenador: habla con la aplicación web (script v49 o posterior) de cada archivo de atleta con su código.
+// v69: fichas de Entrevista inicial y Valoración del atleta (botón de la carpeta en la cabecera; necesita el script v69).
 // v52: Resumen y Resumen bloques de cada atleta (botón de la gráfica en la cabecera; necesita el script v52).
 // v50: abre al momento con lo guardado en el móvil (resumen de cada atleta y sus últimas semanas) y lo actualiza en
 // segundo plano; para cambiar algo espera a tener la semana al día.
@@ -378,13 +413,14 @@ async function listo() {
 }
 function diaSel() { return st.sem && st.sem.dias.find(x => x.dia === st.sel); }
 function pintarAtleta() {
-  if (st.vista === 'resumen') return;   // v52: la semana se pinta al volver del resumen
+  if (st.vista === 'resumen' || st.vista === 'ficha') return;   // v52: la semana se pinta al volver del resumen (v69: o de las fichas)
   const S = st.sem, s = S.semana;
   $('cab').innerHTML = '';
   $('cab').appendChild(h('div', { class: 'top' },
     h('button', { class: 'ib', onclick: () => history.back(), 'aria-label': 'Volver' }, '‹'),
     h('h1', null, S.atleta),
     h('button', { class: 'ib', onclick: () => abrirResumen(false), 'aria-label': 'Resumen' }, iconoRes()),   // v52
+    h('button', { class: 'ib', onclick: () => abrirFicha('ent', false), 'aria-label': 'Entrevista y valoración' }, iconoFicha()),   // v69
     h('button', { class: 'ib', disabled: !s || s.prev === null, onclick: () => abrirAtleta(st.at, s.prev, true), 'aria-label': 'Semana anterior' }, '«'),
     h('button', { class: 'ib', disabled: !s || s.next === null, onclick: () => abrirAtleta(st.at, s.next, true), 'aria-label': 'Semana siguiente' }, '»')));
   if (s) $('cab').appendChild(h('div', { class: 'sub' }, s.hoja + ' · ' + s.clave + ' · ' + fechaTxt(s.inicio) + ' – ' + fechaTxt(s.inicio + s.dias - 1),
@@ -657,6 +693,8 @@ const METRICAS = [
 const COL_MESO = { Accumulation: '#3C78D8', Intensification: '#674EA7', Peaking: '#45818E' };
 const COL_GRUPO = [[/ZONA/, '#ea580c'], [/DIN[ÁA]MICA/, '#f97316'], [/CONTACTOS/, '#16a34a'], [/CONDITIONING/, '#7c3aed'], [/PATR[ÓO]N/, '#ea580c'], [/.*/, '#0f766e']];
 const RES = { met: 'Carga sRPE (UA)', sel: null, abiertos: {} };
+const ICONO_FICHA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>';
+function iconoFicha() { const d = document.createElement('span'); d.innerHTML = ICONO_FICHA; return d.firstChild; }
 function iconoRes() { const d = document.createElement('span'); d.innerHTML = ICONO_RES; return d.firstChild; }
 function fmtN(v) {
   if (typeof v !== 'number') return String(v === null || v === undefined ? '' : v);
@@ -820,7 +858,8 @@ function hojaAcciones(d) {
   cont.appendChild(h('div', null, it('Precargar días vacíos', 'precargarVaciosSemana'), it('Rehacer Prep', 'rehacerPrepSemana'),
     it('Elegir ejercicios automáticos', 'elegirJTSemana'), it('Vaciar y recargar', 'vaciarRecargarSemana'), it('Propagar al resto del bloque', 'propagarSemana')));
   cont.appendChild(h('h4', null, 'Atleta'));
-  cont.appendChild(h('div', null, h('button', { onclick: () => { cerrar(); hojaTests(d); } }, 'Apuntar tests…'),   // v68
+  cont.appendChild(h('div', null, h('button', { onclick: () => { cerrar(); abrirFicha('ent', false); } }, 'Entrevista inicial y valoración'),   // v69
+    h('button', { onclick: () => { cerrar(); hojaTests(d); } }, 'Apuntar tests…'),   // v68
     h('button', { onclick: () => { cerrar(); hojaAviso(); } }, 'Aviso por email del readiness…')));
   cont.appendChild(h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => cerrar() }, 'Cerrar')));
   abrirHoja(cont);
@@ -935,6 +974,274 @@ async function hojaTests(d) {
     h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => cerrar() }, 'Cancelar'), h('button', { class: 'btn prim', onclick: guardarT }, 'Guardar'))));
 }
 
+// ---------- v69: fichas de Entrevista inicial y Valoración (para rellenarlas en la tablet) ----------
+// Se pintan a partir de la propia pestaña del atleta. Cada cambio se guarda solo (los textos al dejar de escribir);
+// lo que no se ha podido guardar se queda en el dispositivo y se reintenta.
+const FI = { clave: 'ent', datos: {}, ev: null, abiertos: {}, autoEl: {}, t: null, guardando: false, estado: '', err: '' };
+const FICHA_NOM = { ent: 'Entrevista inicial', val: 'Valoración' };
+function fiPend(at) { return lsGet('fipend.' + at.id, { ent: {}, val: {} }); }
+function fiPendSet(at, p) { lsSet('fipend.' + at.id, p); }
+function fiHay(at) { const p = fiPend(at); return Object.keys(p.ent || {}).length + Object.keys(p.val || {}).length; }
+async function abrirFicha(clave, quieto) {
+  const at = st.at;
+  if (!at) return;
+  if (!quieto) history.pushState({ v: 'ficha' }, '');
+  if (st.vista !== 'ficha') { FI.abiertos = {}; FI.ev = null; }
+  st.vista = 'ficha'; FI.clave = clave || FI.clave; ocultarCambio();
+  document.body.classList.add('ancho');
+  const c = lsGet('ficha.' + at.id + '.' + FI.clave, null);
+  FI.datos[FI.clave] = c; FI.err = '';
+  pintarFicha(c ? '' : 'cargando');
+  await guardarFicha(true);
+  const clv = FI.clave;
+  try {
+    const r = await api(at, 'ficha', { hoja: clv });
+    if (st.vista !== 'ficha' || st.at !== at || FI.clave !== clv) return;
+    aplicarPend(at, clv, r.ficha);
+    lsSet('ficha.' + at.id + '.' + clv, r.ficha);
+    const activo = document.activeElement && $('main').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    FI.datos[clv] = r.ficha;
+    if (!activo || !c) pintarFicha('');
+  } catch (e) {
+    if (st.vista !== 'ficha' || st.at !== at) return;
+    FI.err = /desconocida/i.test(e.message) ? 'Para usar las fichas, pega en el archivo de ' + at.n + ' la versión 69 del script (o posterior) y actualiza la implementación.' : e.message;
+    pintarFicha(c ? 'sinact' : 'error');
+  }
+}
+// lo pendiente de guardar manda sobre lo que viene del archivo
+function aplicarPend(at, clv, F) {
+  const p = fiPend(at)[clv] || {};
+  if (!Object.keys(p).length) return;
+  F.filas.forEach(f => (f.c || []).forEach(o => { const k = f.r + ',' + o.c; if (k in p) o.v = p[k]; }));
+  if (clv === 'val') Object.keys(p).forEach(k => { const [r, c] = k.split(',').map(Number); if (r === 7) F.fechas[(c - 2) / 2] = p[k]; });
+}
+function estadoFicha() {
+  const el = $('fiEstado'); if (!el) return;
+  const n = st.at ? fiHay(st.at) : 0;
+  el.textContent = FI.guardando ? 'Guardando…' : n ? n + ' cambio(s) sin guardar' + (FI.estado === 'error' ? ' · sin conexión, se reintenta' : '') : FI.estado === 'ok' ? 'Guardado ✓' : '';
+}
+function cambioFicha(r, c, v, rapido) {
+  const at = st.at, clv = FI.clave, F = FI.datos[clv];
+  const p = fiPend(at);
+  p[clv] = p[clv] || {};
+  p[clv][r + ',' + c] = v;
+  if (clv === 'val' && r !== 7 && F && FI.ev !== null && !F.fechas[FI.ev]) {   // primera anotación de una evaluación: fecha de hoy
+    const hoy = fechaInput(hoyNum());
+    F.fechas[FI.ev] = hoy; p.val['7,' + (2 + 2 * FI.ev)] = hoy;
+    const fe = $('fiFecha'); if (fe) fe.value = hoy;
+    pintarEvals();
+  }
+  fiPendSet(at, p);
+  if (F) F.filas.forEach(f => { if (f.r === r) (f.c || []).forEach(o => { if (o.c === c) o.v = v; }); });
+  lsSet('ficha.' + at.id + '.' + clv, F);
+  FI.estado = ''; estadoFicha();
+  clearTimeout(FI.t); FI.t = setTimeout(() => guardarFicha(false), rapido ? 400 : 1500);
+}
+async function guardarFicha(silencio) {
+  const at = st.at;
+  if (!at || FI.guardando) return;
+  const p = fiPend(at);
+  for (const clv of ['ent', 'val']) {
+    const lote = p[clv] || {};
+    const claves = Object.keys(lote);
+    if (!claves.length) continue;
+    const cambios = claves.map(k => { const [r, c] = k.split(',').map(Number); return { r, c, v: lote[k] }; });
+    FI.guardando = true; estadoFicha();
+    try {
+      const r = await api(at, 'guardarFicha', { hoja: clv, cambios });
+      const ahora = fiPend(at);
+      claves.forEach(k => { if (ahora[clv] && JSON.stringify(ahora[clv][k]) === JSON.stringify(lote[k])) delete ahora[clv][k]; });
+      fiPendSet(at, ahora);
+      FI.estado = 'ok';
+      if (r.auto && FI.clave === clv) ponerAutos(r.auto);
+    } catch (e) {
+      FI.guardando = false;
+      if (/vuelve a abrir la ficha/i.test(e.message)) {   // la pestaña ha cambiado: se descarta este lote y se recarga
+        const ahora = fiPend(at); delete ahora[clv]; fiPendSet(at, ahora);
+        FI.estado = 'ok'; estadoFicha();
+        aviso('La pestaña ha cambiado', e.message.replace(/: vuelve a abrir la ficha\.?$/, '') + '. Se ha recargado la ficha; vuelve a apuntar lo último.');
+        if (st.vista === 'ficha' && FI.clave === clv) abrirFicha(clv, true);
+        return;
+      }
+      FI.estado = 'error';
+      if (!silencio && !/conexi|conectar/i.test(e.message)) aviso('No se ha podido guardar', e.message);
+      estadoFicha();
+      return;
+    }
+    FI.guardando = false;
+  }
+  estadoFicha();
+}
+function ponerAutos(lista) {
+  const F = FI.datos[FI.clave];
+  const m = {}; lista.forEach(x => { m[x[0] + ',' + x[1]] = x[2]; });
+  if (F) F.filas.forEach(f => (f.c || []).forEach(o => { const k = f.r + ',' + o.c; if (o.k !== 'I' && k in m) o.v = m[k]; }));
+  Object.keys(FI.autoEl).forEach(k => { if (k in m) { const el = FI.autoEl[k]; el.textContent = m[k] || '—'; el.classList.toggle('vacio2', !m[k]); } });
+  if (st.at && F) lsSet('ficha.' + st.at.id + '.' + FI.clave, F);
+}
+function pintarEvals() {
+  const caja = $('fiEvals'), F = FI.datos.val;
+  if (!caja || !F) return;
+  caja.innerHTML = '';
+  F.fechas.forEach((f, e) => caja.appendChild(h('button', { class: e === FI.ev ? 'sel' : '', onclick: () => { FI.ev = e; pintarFicha(''); } },
+    'Evaluación ' + (e + 1) + (f ? ' · ' + fechaTxt(diaDeFecha(f)) : ''))));
+}
+function pintarFicha(estado) {
+  const at = st.at, clv = FI.clave, F = FI.datos[clv];
+  $('barra').style.display = 'none';
+  $('cab').innerHTML = '';
+  $('cab').appendChild(h('div', { class: 'top' }, h('button', { class: 'ib', onclick: () => history.back(), 'aria-label': 'Volver' }, '‹'),
+    h('h1', null, at.n), h('button', { class: 'ib', onclick: () => abrirFicha(clv, true), 'aria-label': 'Actualizar' }, '↻')));
+  const tabs = h('div', { class: 'chips fitabs' });
+  ['ent', 'val'].forEach(k => tabs.appendChild(h('button', { class: k === clv ? 'sel' : '', onclick: () => { if (k !== FI.clave) { scrollTo(0, 0); abrirFicha(k, true); } } }, FICHA_NOM[k])));
+  $('cab').appendChild(tabs);
+  $('cab').appendChild(h('div', { class: 'sub' }, h('span', { id: 'fiEstado' }), estado === 'sinact' ? ' · sin actualizar' : estado === 'cargando' ? ' · cargando…' : ''));
+  const m = $('main'); m.innerHTML = ''; FI.autoEl = {};
+  if (FI.err && estado !== 'cargando') m.appendChild(h('div', { class: 'aviso' }, FI.err));
+  estadoFicha();
+  if (!F) { if (estado === 'cargando') m.appendChild(h('div', { class: 'vacio' }, 'Cargando la ficha…')); return; }
+  let cols = null;
+  if (clv === 'val') {
+    if (FI.ev === null) { let e = F.fechas.indexOf(fechaInput(hoyNum())); if (e < 0) { e = F.fechas.findIndex(x => !x); if (e < 0) e = 5; } FI.ev = e; }
+    cols = [2 + 2 * FI.ev, 3 + 2 * FI.ev];
+    const evs = h('div', { class: 'chips', id: 'fiEvals' });
+    const fecha = h('input', { type: 'date', id: 'fiFecha' }); fecha.value = F.fechas[FI.ev] || '';
+    fecha.addEventListener('change', () => { F.fechas[FI.ev] = fecha.value; cambioFicha(7, 2 + 2 * FI.ev, fecha.value, true); pintarEvals(); });
+    $('cab').appendChild(evs);
+    m.appendChild(h('div', { class: 'card fidate' }, h('label', { class: 'campo' }, h('span', null, 'Fecha de la evaluación ' + (FI.ev + 1) + ' (se pone la de hoy al apuntar lo primero)'), fecha)));
+    pintarEvals();
+  }
+  // índice de secciones
+  const secs = F.filas.filter(f => f.k === 'S');
+  if (secs.length > 1) {
+    const ix = h('div', { class: 'chips' });
+    secs.forEach(s => ix.appendChild(h('button', { onclick: () => { const el = $('fis' + s.r); if (el) scrollTo(0, el.getBoundingClientRect().top + scrollY - $('cab').offsetHeight - 6); } }, s.x.replace(/^\d+\s·\s/, '').toLowerCase().replace(/^./, x => x.toUpperCase()).replace(/\b(cod|kpi|okr|rm)\b/g, x => x.toUpperCase()))));
+    m.appendChild(ix);
+  }
+  let card = null, bloque = null, cab = null, tabla = null, plegado = false;
+  const nuevaCard = () => { card = h('div', { class: 'card fi' }); m.appendChild(card); return card; };
+  const dentro = () => bloque || card || nuevaCard();
+  F.filas.forEach(f => {
+    if (f.k === 'S') { m.appendChild(h('h2', { class: 'fisec', id: 'fis' + f.r }, f.x)); card = null; bloque = null; tabla = null; cab = null; plegado = false; return; }
+    if (f.k === 'B') {
+      nuevaCard(); tabla = null; cab = null;
+      const opc = /opcional/i.test(f.x), clave = clv + f.r;
+      plegado = opc && !FI.abiertos[clave];
+      const cuerpo = h('div', { style: plegado ? 'display:none' : '' });
+      const peq = opc ? h('small', null, FI.abiertos[clave] ? 'ocultar' : 'abrir') : null;
+      card.appendChild(h('h3', { class: 'fiblq' + (opc ? ' opc' : ''), onclick: opc ? () => { FI.abiertos[clave] = !FI.abiertos[clave]; cuerpo.style.display = FI.abiertos[clave] ? '' : 'none'; peq.textContent = FI.abiertos[clave] ? 'ocultar' : 'abrir'; } : null },
+        f.x, peq));
+      card.appendChild(cuerpo); bloque = cuerpo;
+      return;
+    }
+    if (f.k === 'N') { dentro().appendChild(notaFicha(f.x)); return; }
+    if (f.k === 'H') { cab = f.h; tabla = null; return; }
+    // fila con campos
+    const celdas = (f.c || []).filter(o => !cols || cols.indexOf(o.c) >= 0);
+    if (cols && !celdas.length) return;
+    if (f.t) {   // fila de una tabla (lesiones, suplementos, KPI…)
+      if (!tabla) { tabla = h('div', { class: 'fitab' }); dentro().appendChild(tabla); tabla._n = 0; tabla._ocultas = []; }
+      const llena = celdas.some(o => o.k === 'I' && o.v !== '' && o.v !== false);
+      const el = h('div', { class: 'fitr' });
+      celdas.forEach(o => el.appendChild(campoFicha(f, o, o.lab || (cab ? cab[o.c - 1] : ''), true)));
+      tabla.appendChild(el);
+      tabla._n++;
+      if (!llena) {
+        if (tabla._vacia) { el.style.display = 'none'; tabla._ocultas.push(el); }
+        else tabla._vacia = true;
+        if (tabla._ocultas.length === 1) {
+          const t = tabla, mas = h('button', { class: 'btn fimas', onclick: () => { const x = t._ocultas.shift(); if (x) x.style.display = ''; if (!t._ocultas.length) mas.remove(); } }, '+ Otra fila');
+          t._mas = mas; t.parentNode.insertBefore(mas, t.nextSibling);
+        }
+      }
+      return;
+    }
+    tabla = null;
+    const fila = h('div', { class: 'fif' });
+    const soloCheck = celdas.length && celdas.every(o => o.t === 'b');
+    if (soloCheck) {   // casillas: toda la fila se toca
+      fila.classList.add('fichk');
+      fila.appendChild(h('div', { class: 'fil' }, f.x));
+      const btns = h('div', { class: 'fichks' });
+      celdas.forEach(o => btns.appendChild(botonCheck(f, o, cols ? (o.w > 1 ? '' : (o.c % 2 === 0 ? 'D' : 'I')) : '')));
+      fila.appendChild(btns);
+      if (celdas.length === 1) fila.addEventListener('click', ev => { if (ev.target === fila || ev.target.classList.contains('fil')) btns.firstChild.click(); });
+    } else {
+      if (f.x) fila.appendChild(h('div', { class: 'fil' }, f.x));
+      const cs = h('div', { class: 'fics' });
+      celdas.forEach(o => cs.appendChild(campoFicha(f, o, cols ? (o.w > 1 ? '' : (o.c % 2 === 0 ? 'D' : 'I')) : (o.lab && o.lab !== f.x ? o.lab : ''), false)));
+      fila.appendChild(cs);
+    }
+    dentro().appendChild(fila);
+  });
+}
+function notaFicha(t) {
+  const el = h('div', { class: 'finota' }, t);
+  el.addEventListener('click', () => el.classList.toggle('abierta'));
+  return el;
+}
+function botonCheck(f, o, txt) {
+  const b = h('button', { class: 'fick' + (o.v === true ? ' on' : ''), 'aria-pressed': String(o.v === true) }, txt || (o.v === true ? 'Sí' : 'No'));
+  b.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const v = !(o.v === true); o.v = v;
+    b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); if (!txt) b.textContent = v ? 'Sí' : 'No';
+    cambioFicha(f.r, o.c, v, true);
+  });
+  return b;
+}
+function campoFicha(f, o, lab, enTabla) {
+  const caja = h('div', { class: 'fic' + (enTabla ? ' tab' : '') + (o.w >= 4 || (!lab && !enTabla && o.t === 't') ? ' largo' : '') });
+  if (lab) caja.appendChild(h('span', { class: 'ficl' }, lab));
+  if (o.k !== 'I') {
+    const v = h('div', { class: 'fiauto' + (o.v ? '' : ' vacio2') }, o.v || '—');
+    FI.autoEl[f.r + ',' + o.c] = v; caja.appendChild(v);
+    return caja;
+  }
+  if (o.t === 'b') { caja.appendChild(botonCheck(f, o, '')); return caja; }
+  const F = FI.datos[FI.clave];
+  if (o.t === 'l') {
+    const ops = F.listas[o.o] || [];
+    if (ops.length <= 8 && ops.every(x => x.length <= 34)) {   // pocas opciones: botones (tocar otra vez = borrar)
+      const g = h('div', { class: 'fiops' });
+      ops.forEach(x => {
+        const b = h('button', { class: o.v === x ? 'sel' : '' }, x);
+        b.addEventListener('click', () => {
+          o.v = o.v === x ? '' : x;
+          [].forEach.call(g.children, y => y.classList.toggle('sel', y.textContent === o.v));
+          cambioFicha(f.r, o.c, o.v, true);
+        });
+        g.appendChild(b);
+      });
+      caja.appendChild(g);
+      return caja;
+    }
+    const s = h('select');
+    s.appendChild(h('option', { value: '' }, '—'));
+    if (o.v && ops.indexOf(o.v) < 0) s.appendChild(h('option', { value: o.v }, o.v));
+    ops.forEach(x => s.appendChild(h('option', { value: x, disabled: /^──/.test(x) ? 'disabled' : null }, x)));
+    s.value = o.v || '';
+    s.addEventListener('change', () => { o.v = s.value; cambioFicha(f.r, o.c, s.value, true); });
+    caja.appendChild(s);
+    return caja;
+  }
+  let inp;
+  if (o.t === 'd') inp = h('input', { type: 'date' });
+  else if (o.t === 'h') inp = h('input', { type: 'time' });
+  else if (o.t === 'n') inp = h('input', { inputmode: 'decimal', autocomplete: 'off' });
+  else if (caja.classList.contains('largo')) inp = h('textarea', { rows: '1', autocomplete: 'off' });
+  else inp = h('input', { autocomplete: 'off' });
+  inp.value = o.v || '';
+  const crecer = () => { if (inp.tagName === 'TEXTAREA') { inp.style.height = 'auto'; inp.style.height = Math.max(44, inp.scrollHeight + 2) + 'px'; } };
+  inp.addEventListener('input', () => { o.v = inp.value; crecer(); if (o.t !== 'd' && o.t !== 'h') cambioFicha(f.r, o.c, inp.value, false); });
+  inp.addEventListener('change', () => { o.v = inp.value; cambioFicha(f.r, o.c, inp.value, true); });
+  caja.appendChild(inp);
+  setTimeout(crecer, 0);
+  return caja;
+}
+window.addEventListener('online', () => { if (st.at && fiHay(st.at)) guardarFicha(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && st.at && fiHay(st.at)) guardarFicha(true); });
+
 // ---------- diálogos del script (Cambiar estructura, Prescribir Conditioning) dentro de la app ----------
 const SHIM = '<meta name="viewport" content="width=device-width, initial-scale=1"><script>(function(){var P=parent;' +
   'function r(ok,ko){return new Proxy({},{get:function(_,n){if(n==="withSuccessHandler")return function(f){return r(f,ko);};' +
@@ -972,6 +1279,7 @@ window.addEventListener('popstate', () => {
   if ($('dlg').classList.contains('on')) { $('dlg').classList.remove('on'); $('dlgFr').srcdoc = ''; return; }
   if ($('fondo').classList.contains('on')) { cerrar(undefined); return; }
   if (st.vista === 'resumen') { st.vista = null; if (st.sem) pintarAtleta(); else pintarLista(); return; }   // v52
+  if (st.vista === 'ficha') { st.vista = null; document.body.classList.remove('ancho'); clearTimeout(FI.t); guardarFicha(true); if (st.sem) pintarAtleta(); else pintarLista(); return; }   // v69
   if (st.at) { ocultarCambio(); st.pendiente = null; pintarLista(); }
 });
 (function () {

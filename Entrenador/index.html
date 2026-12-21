@@ -870,7 +870,7 @@ async function hojaAviso() {
 // ---------- v68: apuntar resultados de tests (p. ej. los de MySprint) en la pestaña Tests ----------
 const GRUPOS_TEST = [
   ['Sprint (MySprint)', ['Sprint 10 m', 'Sprint 20 m', 'Sprint 30 m', 'Sprint 40 m', 'Perfil F-V de sprint · F0', 'Perfil F-V de sprint · V0', 'Perfil F-V de sprint · Pmax', 'Perfil F-V de sprint · DRF', 'MSS']],
-  ['ADA (MySprint)', ['ADA · distancia de frenado', 'ADA · deceleración media']],
+  ['ADA (MySprint)', ['ADA · velocidad máxima', 'ADA · tiempo para frenar', 'ADA · deceleración máxima', 'ADA · deceleración media']],
   ['Saltos (My Jump)', ['CMJ · altura', 'CMJ · RSImod', 'SJ · altura', 'Drop jump · RSI', '10/5 RJT · RSI']]
 ];
 function diaDeFecha(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; }
@@ -894,8 +894,18 @@ async function hojaTests(d) {
     const el = h('div', { class: 'campo' }, h('span', null, t + (x.uni ? ' (' + x.uni + ')' : '') + (x.ult !== '' ? ' · último: ' + x.ult + (x.fecha !== null ? ' el ' + fechaTxt(x.fecha) : '') : '')),
       h('div', { style: 'display:flex;gap:6px' }, inp, quitar));
     filas.push(fila); caja.appendChild(el);
+    if (/^ADA · (velocidad máxima|tiempo para frenar|deceleración media)$/.test(t)) inp.addEventListener('input', calcDec);
     return inp;
   };
+  // deceleración media = velocidad máxima ÷ tiempo para frenar (MySprint no la da); se rellena sola mientras no la toques
+  const valorDe = t => { const f = filas.find(x => x.t === t); return f ? Number(f.inp.value.trim().replace(',', '.')) : NaN; };
+  function calcDec(ev) {
+    const fd = filas.find(x => x.t === 'ADA · deceleración media');
+    if (!fd) return;
+    if (ev && ev.target === fd.inp) { fd.manual = fd.inp.value.trim() !== ''; return; }
+    const v = valorDe('ADA · velocidad máxima'), s = valorDe('ADA · tiempo para frenar');
+    if (!fd.manual && v > 0 && s > 0) fd.inp.value = (Math.round(v / s * 100) / 100).toFixed(2).replace('.', ',');
+  }
   const grupos = h('div', { class: 'fila' }, GRUPOS_TEST.filter(g => g[1].some(t => porNombre[t])).map(g =>
     h('button', { class: 'btn', onclick: () => { let p = null; g[1].forEach(t => { const i = anadir(t); if (i && !p) p = i; }); if (p) p.focus(); } }, '+ ' + g[0])));
   const otro = h('select');

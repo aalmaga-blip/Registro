@@ -15,6 +15,9 @@ header{position:sticky;top:0;z-index:5;background:#1f3864;color:#fff;padding:10p
 .chip{flex:1 0 40px;min-width:40px;border:0;border-radius:10px;padding:5px 6px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;text-align:center}
 .chip b{display:block;font-size:15px}
 .chip.sel{background:#fff;color:#1f3864}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.dos button{border:1px solid var(--line);background:#fff;color:var(--txt);border-radius:10px;padding:10px 6px;font-size:15px}
+.dos button.sel{background:#1f3864;color:#fff;border-color:#1f3864;font-weight:700}
 .chip.hoy:not(.sel){outline:2px solid #fbbf24}
 .chip i{display:block;height:4px;border-radius:2px;margin:3px auto 0;width:22px;background:transparent}
 .estado{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;font-size:13px;padding:7px 12px;border-radius:18px;background:#fff7e6;color:#8a5a00;box-shadow:0 2px 8px rgba(0,0,0,.18);max-width:75%;display:none;pointer-events:none}
@@ -285,6 +288,7 @@ function h(tag,attrs,...hijos){
   hijos.flat().forEach(c=>{if(c===null||c===undefined||c===false)return; el.appendChild(typeof c==='string'?document.createTextNode(c):c);});
   return el;
 }
+function diaEntero(n){return Math.floor(n);}   // v70: la 2.ª sesión de un día es «día + 0,5»
 function fechaTxt(n){const f=new Date(n*864e5);return String(f.getUTCDate()).padStart(2,'0')+'/'+String(f.getUTCMonth()+1).padStart(2,'0');}
 function pintar(){
   $('titulo').textContent=D.atleta;
@@ -299,8 +303,8 @@ function pintar(){
   }
   D.dias.forEach(d=>{
     const wd=(new Date(d.dia*864e5).getUTCDay()+6)%7;
-    const b=h('button',{class:'chip'+(d.dia===sel?' sel':'')+(d.dia===D.hoy?' hoy':''),onclick:()=>{sel=d.dia;pintar();window.scrollTo(0,0);}},
-      DIAS_CORTOS[wd],h('b',null,String(new Date(d.dia*864e5).getUTCDate())),h('i',{style:'background:'+(COL_DIA[d.tipo]||(d.sesion?'#9ca3af':'transparent'))}));
+    const b=h('button',{class:'chip'+(d.dia===sel?' sel':'')+(diaEntero(d.dia)===D.hoy?' hoy':''),onclick:()=>{sel=d.dia;pintar();window.scrollTo(0,0);}},
+      DIAS_CORTOS[wd]+(d.seg?' · 2.ª':''),h('b',null,String(new Date(d.dia*864e5).getUTCDate())),h('i',{style:'background:'+(COL_DIA[d.tipo]||(d.sesion?'#9ca3af':'transparent'))}));
     cont.appendChild(b);
   });
   const c=cont.querySelector('.sel'); if(c&&c.scrollIntoView) c.scrollIntoView({inline:'center',block:'nearest'});
@@ -311,13 +315,17 @@ function pintarDia(){
   if(D.aviso&&!D.dias.length){m.appendChild(h('div',{class:'vacio'},D.aviso));return;}
   const d=D.dias.find(x=>x.dia===sel);
   if(!d){m.appendChild(h('div',{class:'vacio'},'Sin datos.'));return;}
+  const dia0=D.dias.find(x=>x.dia===diaEntero(d.dia)), seg=D.dias.find(x=>x.dia===diaEntero(d.dia)+0.5);   // v70
+  const solo2=!!d.seg&&!(dia0&&!dia0.estado&&(dia0.sesion||dia0.ejercicios.length));   // la 1.ª no hay que hacerla: el readiness va aquí
+  if(seg) m.appendChild(h('div',{class:'dos'},[[dia0,'1.ª sesión'],[seg,'2.ª sesión']].map(([x,t])=>h('button',{class:x===d?'sel':'',onclick:()=>{sel=x.dia;pintar();window.scrollTo(0,0);}},t))));
   const ses=h('div',{class:'ses'},h('div',{class:'sem',style:'color:#6b7280;font-size:13px'},d.titulo),
     h('h2',null,d.sesion||(d.ejercicios.length?'Sesión':'Descanso')),
     d.tipo?h('span',{class:'badge',style:'background:'+(COL_DIA[d.tipo]||'#6b7280')+';color:'+(d.tipo==='Mod Day'?'#111':'#fff')},d.tipo):null,
     d.estado?h('span',{class:'badge',style:'background:#6b7280'},d.estado):null);
   m.appendChild(ses);
   const av=bannerAvisos(); if(av) m.appendChild(av);   // v59
-  if(d.dia===D.hoy&&(d.sesion||d.ejercicios.length)&&!d.estado&&D.items) m.appendChild(tarjetaRdy(d));   // v48
+  if(diaEntero(d.dia)===D.hoy&&(!d.seg||solo2)&&(d.sesion||d.ejercicios.length)&&!d.estado&&D.items) m.appendChild(tarjetaRdy(d.seg?dia0:d));   // v48
+  if(solo2&&dia0&&dia0.tests&&dia0.tests.length) m.appendChild(tarjetaTests(dia0));
   if(d.tests&&d.tests.length) m.appendChild(tarjetaTests(d));   // v52
   if(!d.ejercicios.length){m.appendChild(h('div',{class:'vacio'},d.sesion?'Esta sesión todavía no tiene ejercicios.':(d.dia===D.hoy?'Hoy no hay sesión programada.':'No hay sesión programada este día.')));return;}
   let pieza=null;
@@ -335,7 +343,7 @@ function cabecera(e){
     (e.met||e.det)?h('div',{class:'meta'},[e.met,e.det].filter(Boolean).join(' · ')):null];
 }
 function bannerGrab(g){
-  const dd0=D.dias.find(x=>x.dia===sel), t0=dd0&&dd0.tests?dd0.tests.find(x=>x.test===g.test):null;
+  const dd0=D.dias.find(x=>x.dia===diaEntero(sel)), t0=dd0&&dd0.tests?dd0.tests.find(x=>x.test===g.test):null;
   const hecho=t0?t0.hecho:g.hecho;
   const b=h('div',{class:'grab'+(hecho?' ok':'')},h('div',null,h('b',null,(hecho?'✓ Grabado: ':(g.grab?'🎥 Grábalo: ':'🎥 Test: '))+g.test)));
   if(g.ind)b.appendChild(h('div',null,g.ind));
@@ -401,7 +409,7 @@ function filaSerie(d,e,s,j){
   return f;
 }
 function tarjetaSesion(d){
-  const box=h('div',{class:'final'},h('h3',null,'¿Cómo ha ido la sesión?'),h('p',null,'Al terminar: el esfuerzo de toda la sesión (0 = reposo, 10 = máximo) y los minutos que ha durado.'));
+  const box=h('div',{class:'final'},h('h3',null,d.seg?'¿Cómo ha ido la segunda sesión?':'¿Cómo ha ido la sesión?'),h('p',null,'Al terminar: el esfuerzo de toda la sesión (0 = reposo, 10 = máximo) y los minutos que ha durado.'));
   const grid=h('div',{class:'rpe'});
   const ley=h('div',{class:'leyenda'},d.rpe!==''?RPE_TXT[Math.round(d.rpe)]||'':'');
   for(let v=1;v<=10;v++){
@@ -707,9 +715,9 @@ function irA(dia,mantener){
   if(dia===null||dia===undefined)return;
   ocultarCambio();
   if(PWA&&!mantener){const c=cacheDe(dia); if(c){D=c;D.hoy=hoyLocal();sel=null;pintar();tocado=false;refrescar(dia);return;}}
-  if(!navigator.onLine){toast('Sin conexión: no se puede cargar esa semana ahora.');return;}
+  if(!navigator.onLine){if(!D){pantalla('sinred');return;}toast('Sin conexión: no se puede cargar esa semana ahora.');return;}
   $('main').innerHTML='<div class="vacio">Cargando…</div>';
-  srv('semana',[dia]).then(d=>{D=d;sel=mantener?dia:null;pintar();guardarCache();}).catch(err=>{toast(err&&err.message||'No se ha podido cargar.');pintar();});
+  srv('semana',[dia]).then(d=>{D=d;sel=mantener?dia:null;pantalla('app');pintar();guardarCache();}).catch(err=>{if(!D){pantalla(/Enlace no válido/.test(err&&err.message)?'sinenlace':'sinred');return;}toast(err&&err.message||'No se ha podido cargar.');pintar();});
 }
 $('prev').addEventListener('click',()=>irA(D&&D.semana&&D.semana.prev));
 $('next').addEventListener('click',()=>irA(D&&D.semana&&D.semana.next));

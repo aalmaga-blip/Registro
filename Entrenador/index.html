@@ -26,6 +26,9 @@ header{position:sticky;top:0;z-index:5;background:var(--prim);color:#fff;padding
 .chip{flex:1 0 42px;min-width:42px;border:0;border-radius:10px;padding:5px 4px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;text-align:center;position:relative}
 .chip b{display:block;font-size:15px}
 .chip.sel{background:#fff;color:var(--prim)}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.dos button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 6px;font-size:15px}
+.dos button.sel{background:var(--prim);color:#fff;border-color:var(--prim);font-weight:700}
 .chip.hoy:not(.sel){outline:2px solid #fbbf24}
 .chip i{display:block;height:4px;border-radius:2px;margin:3px auto 0;width:22px;background:transparent}
 .chip s{position:absolute;top:3px;right:4px;width:8px;height:8px;border-radius:50%;text-decoration:none}
@@ -261,7 +264,8 @@ function mostrarMensajes(r, titulo) {
 }
 const NOMBRE_MENU = { rehacerPrepDia: 'Rehacer Prep', rehacerPrepSemana: 'Rehacer Prep de la semana', elegirJTDia: 'Ejercicios automáticos',
   elegirJTSemana: 'Ejercicios automáticos de la semana', vaciarRecargarDia: 'Vaciar y recargar', vaciarRecargarSemana: 'Vaciar y recargar la semana',
-  precargarVaciosSemana: 'Precargar días vacíos', propagarSemana: 'Propagar la semana', cambiarEstructuraDia: 'Cambiar estructura', prescribirConditioning: 'Prescribir Conditioning', moverSesionDia: 'Mover a otro día' };
+  precargarVaciosSemana: 'Precargar días vacíos', propagarSemana: 'Propagar la semana', cambiarEstructuraDia: 'Cambiar estructura', prescribirConditioning: 'Prescribir Conditioning', moverSesionDia: 'Mover a otro día',
+  anadirSegundaSesion: 'Segunda sesión', quitarSegundaSesion: 'Quitar segunda sesión' };
 
 // ---------- altas ----------
 function leerAlta(txt) {
@@ -415,6 +419,7 @@ function diaSel() { return st.sem && st.sem.dias.find(x => x.dia === st.sel); }
 function pintarAtleta() {
   if (st.vista === 'resumen' || st.vista === 'ficha') return;   // v52: la semana se pinta al volver del resumen (v69: o de las fichas)
   const S = st.sem, s = S.semana;
+  if (st.sel % 1 && !S.dias.some(x => x.dia === st.sel)) st.sel = Math.floor(st.sel);   // v70: se ha quitado la 2.ª sesión que se veía
   $('cab').innerHTML = '';
   $('cab').appendChild(h('div', { class: 'top' },
     h('button', { class: 'ib', onclick: () => history.back(), 'aria-label': 'Volver' }, '‹'),
@@ -427,8 +432,8 @@ function pintarAtleta() {
     h('span', { class: 'act', id: 'act' }, st.fresco ? '' : ' · actualizando…')));
   if (st.sem !== st._guardada) { guardarSem(st.at, st.sem); st._guardada = st.sem; }
   const dias = h('div', { class: 'dias' });
-  S.dias.forEach(d => dias.appendChild(h('button', { class: 'chip' + (d.dia === st.sel ? ' sel' : '') + (d.dia === S.hoy ? ' hoy' : ''), onclick: () => { st.sel = d.dia; pintarAtleta(); scrollTo(0, 0); } },
-    DIAS[diaSem(d.dia)], h('b', null, String(new Date(d.dia * 864e5).getUTCDate())),
+  S.dias.forEach(d => dias.appendChild(h('button', { class: 'chip' + (d.dia === st.sel ? ' sel' : '') + (Math.floor(d.dia) === S.hoy ? ' hoy' : ''), onclick: () => { st.sel = d.dia; pintarAtleta(); scrollTo(0, 0); } },
+    DIAS[diaSem(d.dia)] + (d.seg ? ' · 2.ª' : ''), h('b', null, String(new Date(d.dia * 864e5).getUTCDate())),
     h('i', { style: 'background:' + (COL_DIA[d.cab.tipo] || (d.cab.sesion ? '#9ca3af' : 'transparent')) }),
     d.rdy && d.rdy.sem ? h('s', { style: 'background:' + COL_SEM[d.rdy.sem] }) : null)));
   $('cab').appendChild(dias);
@@ -451,6 +456,8 @@ function pintarDia() {
   if (S.aviso && !S.dias.length) { m.appendChild(h('div', { class: 'vacio' }, S.aviso)); barra(null); return; }
   if (!d) { m.appendChild(h('div', { class: 'vacio' }, 'Sin datos.')); barra(null); return; }
   const k = d.cab;
+  const d1 = S.dias.find(x => x.dia === Math.floor(d.dia)), d2 = S.dias.find(x => x.dia === Math.floor(d.dia) + 0.5);   // v70
+  if (d2) m.appendChild(h('div', { class: 'dos' }, [[d1, '1.ª sesión'], [d2, '2.ª sesión']].map(([x, t]) => h('button', { class: x === d ? 'sel' : '', onclick: () => { st.sel = x.dia; pintarAtleta(); scrollTo(0, 0); } }, t))));
   m.appendChild(h('div', { class: 'card' },
     h('div', { class: 'muted' }, d.titulo),
     h('h2', null, k.sesion || (d.filas.length ? 'Sesión' : 'Descanso')),
@@ -479,7 +486,7 @@ function barra(d) {
 
 // ---------- readiness y ajustes ----------
 function tarjetaRdy(d) {
-  const r = d.rdy, S = st.sem;
+  const S = st.sem, d0 = d.seg ? S.dias.find(x => x.dia === Math.floor(d.dia)) : d, r = d0 && d0.rdy;   // v70: el readiness es del día
   const card = h('div', { class: 'card rdy' });
   if (r && r.sem) {
     card.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' },
@@ -494,7 +501,7 @@ function tarjetaRdy(d) {
     if (r.mz) extra.push('Molestia: ' + r.mz + (r.ml ? ' ' + r.ml.toLowerCase() : '') + (r.mi !== '' ? ' · ' + r.mi + '/10' : ''));
     if (extra.length) card.appendChild(h('div', { class: 'muted' }, extra.join(' · ')));
     if (r.aj) card.appendChild(h('div', { class: 'muted', style: 'margin-top:4px' }, 'Ajustes: ' + r.aj));
-  } else card.appendChild(h('div', { class: 'muted' }, d.dia === S.hoy ? 'El atleta todavía no ha contestado el readiness de hoy.' : 'Sin readiness este día.'));
+  } else card.appendChild(h('div', { class: 'muted' }, Math.floor(d.dia) === S.hoy ? 'El atleta todavía no ha contestado el readiness de hoy.' : 'Sin readiness este día.'));
   const fila = h('div', { class: 'fila' });
   if (d.filas.length) fila.appendChild(h('button', { class: 'btn acc', onclick: () => propuestas(d) }, 'Ajustar la sesión'));
   if (d.deshacer) fila.appendChild(h('button', { class: 'btn', onclick: () => deshacer(d) }, 'Deshacer ajustes'));
@@ -850,10 +857,12 @@ function hojaAcciones(d) {
   const hoja = st.sem && st.sem.semana ? st.sem.semana.hoja : '';
   const it = (txt, fn, extra) => h('button', { onclick: () => { cerrar(); fn === 'pdf' ? pdf(d) : menu(fn, d, extra); } }, txt);
   const cont = h('div', { class: 'menu' }, h('h3', null, 'Acciones'));
-  if (d) cont.appendChild(h('h4', null, 'Este día · ' + d.titulo));
+  const seg2 = d && st.sem.dias.some(x => x.dia === Math.floor(d.dia) + 0.5);   // v70
+  if (d) cont.appendChild(h('h4', null, (d.seg ? 'Esta sesión · ' : 'Este día · ') + d.titulo));
   if (d) cont.appendChild(h('div', null, it('Rehacer Prep', 'rehacerPrepDia'), it('Elegir ejercicios automáticos', 'elegirJTDia'),
     it('Vaciar y recargar', 'vaciarRecargarDia'), it('Cambiar estructura…', 'cambiarEstructuraDia'), d.cab.sesion || d.filas.length ? it('Mover a otro día…', 'moverSesionDia') : null,
-    d.filas.length ? it('Sesión en PDF', 'pdf') : null));
+    d.filas.length ? it('Sesión en PDF', 'pdf') : null,
+    st.sem.conSeg && !seg2 ? it('Añadir segunda sesión…', 'anadirSegundaSesion') : null, d.seg ? it('Quitar la segunda sesión', 'quitarSegundaSesion') : null));
   cont.appendChild(h('h4', null, 'Semana · ' + hoja));
   cont.appendChild(h('div', null, it('Precargar días vacíos', 'precargarVaciosSemana'), it('Rehacer Prep', 'rehacerPrepSemana'),
     it('Elegir ejercicios automáticos', 'elegirJTSemana'), it('Vaciar y recargar', 'vaciarRecargarSemana'), it('Propagar al resto del bloque', 'propagarSemana')));
@@ -1266,6 +1275,7 @@ window.dlgRun = async function (fn, args) {
   velo(true, 'Guardando…');
   try {
     const r = await api(st.at, 'run', { fn, args, d: dlgDia });
+    if (fn === 'aplicarSegundaSesion' && r.semana) { dlgDia = Math.floor(dlgDia) + 0.5; st.sel = dlgDia; }   // v70: se abre la nueva
     if (r.semana) { st.sem = r.semana; pintarAtleta(); }
     velo(false);
     return r.resultado;
